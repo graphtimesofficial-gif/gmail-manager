@@ -59,6 +59,7 @@
     }
     return null;
   }
+  const isDesk = () => window.matchMedia('(min-width: 900px)').matches;
   const gmail = () => data.gmails.find((g) => g.id === current);
 
   function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 1800); }
@@ -100,7 +101,7 @@
     if (!items.length) { list.innerHTML = `<div class="empty"><h3>نتیجه‌ای پیدا نشد</h3><div>عبارت دیگری را امتحان کن.</div></div>`; return; }
     list.innerHTML = items.map((g) => {
       const c = countDesc(g.children);
-      return `<div class="card gcard" data-id="${g.id}">
+      return `<div class="card gcard${isDesk() && g.id === current ? ' sel' : ''}" data-id="${g.id}">
         <div class="tile" style="background:${colorFor(g.email)}">${esc((g.label || g.email).trim().charAt(0) || 'G')}</div>
         <div class="gmeta"><div class="email">${hl(g.email)}</div><div class="label">${g.label ? hl(g.label) : 'بدون برچسب'}</div></div>
         <span class="badge">${fa(c)} اتصال</span>
@@ -109,13 +110,21 @@
   }
   $('#gmail-list').addEventListener('click', (e) => {
     const c = e.target.closest('.gcard'); if (!c) return;
-    current = c.dataset.id; renderDetail(); show('screen-detail', true);
+    current = c.dataset.id; renderDetail();
+    if (isDesk()) { show('screen-detail', false); renderHome(); } else show('screen-detail', true);
   });
   $('#search').addEventListener('input', (e) => { query = e.target.value.trim(); renderHome(); });
 
   /* ---------- detail ---------- */
   function renderDetail() {
-    const g = gmail(); if (!g) { show('screen-home'); return; }
+    const g = gmail();
+    document.body.classList.toggle('no-sel', !g);
+    if (!g) {
+      if (isDesk()) {
+        $('#tree').innerHTML = `<div class="empty desk-empty"><div class="ill"><svg viewBox="0 0 24 24"><path d="M3 5h18a1 1 0 011 1v12a1 1 0 01-1 1H3a1 1 0 01-1-1V6a1 1 0 011-1zm1 2.4V17h16V7.4l-8 5.6z"/></svg></div><h3>${data.gmails.length ? 'یک جیمیل را از لیست انتخاب کن' : 'اول یک جیمیل اضافه کن'}</h3><div>اتصال‌ها و لینک‌هایش اینجا به‌صورت درختی نمایش داده می‌شود.</div></div>`;
+      } else show('screen-home');
+      return;
+    }
     $('#detail-tile').textContent = (g.label || g.email).trim().charAt(0) || 'G';
     $('#detail-tile').style.background = colorFor(g.email);
     $('#detail-email').textContent = g.email;
@@ -219,7 +228,7 @@
         if (a.dataset.a === 'del') {
           const g = data.gmails.find((x) => x.id === id); const c = countDesc(g.children);
           confirmBox('حذف جیمیل؟', `${g.email}${c ? ' و ' + fa(c) + ' زیرشاخه آن' : ''} حذف می‌شود.`, () => {
-            data.gmails = data.gmails.filter((x) => x.id !== id); (data.deleted = data.deleted || {})[id] = Date.now(); save(); renderHome(); setTimeout(() => history.back(), 300); toast('حذف شد');
+            data.gmails = data.gmails.filter((x) => x.id !== id); (data.deleted = data.deleted || {})[id] = Date.now(); if (current === id) current = null; save(); renderHome(); if (isDesk()) renderDetail(); else setTimeout(() => history.back(), 300); toast('حذف شد');
           });
         }
       };
@@ -502,6 +511,13 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow(false); });
   setInterval(() => { if (!document.hidden) syncNow(false); }, 45000);
 
+  function deskInit() {
+    if (isDesk() && !gmail() && data.gmails.length) current = data.gmails[0].id;
+    renderDetail(); renderHome();
+  }
+  let lastDesk = isDesk();
+  window.addEventListener('resize', () => { const d = isDesk(); if (d !== lastDesk) { lastDesk = d; if (d) deskInit(); else { show(current ? 'screen-detail' : 'screen-home', false); renderHome(); } } });
   history.replaceState({ screen: 'screen-home' }, '');
+  deskInit();
   renderHome();
 })();
