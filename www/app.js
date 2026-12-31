@@ -52,7 +52,7 @@
     for (let i = 4; i < r.length; i++) out += all[r[i] % all.length];
     return out.split('').sort(() => (crypto.getRandomValues(new Uint8Array(1))[0] & 1) - 0.5).join('');
   }
-  const pwField = (id, val, ph) => `<div class="pw-wrap"><input id="${id}" type="password" class="ltr" placeholder="${ph || ''}" value="${esc(val || '')}" autocomplete="new-password"><button class="pw-eye" data-eye="${id}" type="button">👁</button><button class="pw-gen" data-gen="${id}" type="button">🎲 ساخت رمز</button></div>`;
+  const pwField = (id, val, ph) => `<div class="pw-wrap"><span class="pw-in"><input id="${id}" type="password" class="ltr" placeholder="${ph || ''}" value="${esc(val || '')}" autocomplete="new-password"><button class="pw-eye" data-eye="${id}" type="button">👁</button></span><button class="pw-gen" data-gen="${id}" type="button">🎲 ساخت رمز</button></div>`;
   document.addEventListener('click', (e) => {
     const eye = e.target.closest('[data-eye]'); if (eye) { const i = document.getElementById(eye.dataset.eye); i.type = i.type === 'password' ? 'text' : 'password'; }
     const gen = e.target.closest('[data-gen]'); if (gen) { const i = document.getElementById(gen.dataset.gen); i.value = genPass(16); i.type = 'text'; toast('رمز قوی ساخته شد'); }
