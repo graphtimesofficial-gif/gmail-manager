@@ -408,3 +408,4 @@ html[data-theme="light"] .lock-box input{background:#fff}
 .ip-actions{border-top:1px solid var(--line);padding-top:12px;margin-top:6px}
 .danger-chip{color:var(--danger)}
 @media (max-width:480px){.ip-btns{grid-template-columns:1fr}.obox{min-width:100px;max-width:150px;padding:8px}.obox b{font-size:12.5px}}
+.obox small.rt{direction:rtl}

@@ -139,7 +139,7 @@
       const c = countDesc(g.children);
       return `<div class="card gcard${isDesk() && g.id === current ? ' sel' : ''}" data-id="${g.id}">
         <div class="tile" style="background:${colorFor(g.email)}">${esc((g.label || g.email).trim().charAt(0) || 'G')}</div>
-        <div class="gmeta"><div class="email">${hl(g.email)}</div><div class="label">${browserName(g.browser)}${g.pname ? ' · ' + hl(g.pname) : ''}${g.label ? ' · ' + hl(g.label) : ''}</div></div>
+        <div class="gmeta"><div class="email">${hl(g.email)}</div><div class="label"><bdi>${browserName(g.browser)}</bdi>${g.pname ? ' · ' + hl(g.pname) : ''}${g.label ? ' · ' + hl(g.label) : ''}</div></div>
         <span class="badge">${fa(c)} اکانت</span>
         <span class="chev"><svg viewBox="0 0 24 24"><path d="M8.6 5.4L10 4l8 8-8 8-1.4-1.4L15.2 12z"/></svg></span></div>`;
     }).join('');
@@ -164,7 +164,7 @@
     $('#detail-tile').textContent = (g.label || g.email).trim().charAt(0) || 'G';
     $('#detail-tile').style.background = colorFor(g.email);
     $('#detail-email').textContent = g.email;
-    $('#detail-label').textContent = 'پروفایل ' + browserName(g.browser) + (g.pname ? ' «' + g.pname + '»' : '') + ' · ' + fa(countDesc(g.children)) + ' اکانت';
+    $('#detail-label').innerHTML = 'پروفایل <bdi>' + browserName(g.browser) + '</bdi>' + (g.pname ? ' «<bdi>' + esc(g.pname) + '</bdi>»' : '') + ' · ' + fa(countDesc(g.children)) + ' اکانت';
     $('#detail-note').textContent = g.note || '';
     $('#detail-cred').innerHTML = `<span class="cred-chip">📧 <span class="v">${esc(g.email)}</span><button data-copy-email="1">کپی</button></span>`
       + (g.pw ? `<span class="cred-chip">🔑 <span class="v" id="pw-mask">••••••••</span><button data-pw="show">نمایش</button><button data-pw="copy">کپی</button></span>` : `<span class="cred-chip muted">🔑 رمز ثبت نشده <button data-pw="add">افزودن</button></span>`)
@@ -233,13 +233,13 @@
     };
     const branch = (ns) => ns.filter((n) => !query || subtreeHit(n)).map((n) => `<li>${box(n)}${(n.children || []).length ? `<ul>${branch(n.children)}</ul>` : ''}</li>`).join('');
     return `<div class="org-tools"><button class="chip-btn" data-zoom="out">－</button><button class="chip-btn" data-zoom="reset">۱۰۰٪</button><button class="chip-btn" data-zoom="in">＋</button></div>
-      <div class="org-wrap"><div class="org" id="org" style="zoom:${zoom}"><ul><li><div class="obox root" data-root="1"><span class="oic">🧭</span><b>${esc(g.email)}</b><small>پروفایل ${browserName(g.browser)}${g.pname ? ' «' + esc(g.pname) + '»' : ''}</small></div><ul>${branch(g.children)}</ul></li></ul></div></div>`;
+      <div class="org-wrap"><div class="org" id="org" style="zoom:${zoom}"><ul><li><div class="obox root" data-root="1"><span class="oic">🧭</span><b>${esc(g.email)}</b><small class="rt">پروفایل <bdi>${browserName(g.browser)}</bdi>${g.pname ? ' «<bdi>' + esc(g.pname) + '</bdi>»' : ''}</small></div><ul>${branch(g.children)}</ul></li></ul></div></div>`;
   }
   function itemPage(id) {
     const g = gmail(); const r = findNode(g.children, id); if (!r) return; const n = r.node; const t = typeOf(n.type);
     const kids = n.children || [];
     openSheet(`<div class="ip-head"><div class="ntype big">${t.icon}</div><div><h3>${esc(n.title)}</h3><div class="sub">${t.name}${r.parent ? ' · زیرِ «' + esc(r.parent.title) + '»' : ''}</div></div></div>
-      ${n.url ? `<div class="ip-link"><div class="ip-url" id="ip-url">${esc(n.url)}</div><div class="ip-btns"><button class="btn" id="ip-open">↗ باز کردن در پروفایل ${browserName(g.browser)}</button><button class="btn ghost" id="ip-copy">📋 کپی لینک</button></div></div>` : '<div class="sub">لینکی ثبت نشده.</div>'}
+      ${n.url ? `<div class="ip-link"><div class="ip-url" id="ip-url">${esc(n.url)}</div><div class="ip-btns"><button class="btn" id="ip-open">↗ باز کردن در پروفایل <bdi>${browserName(g.browser)}</bdi></button><button class="btn ghost" id="ip-copy">📋 کپی لینک</button></div></div>` : '<div class="sub">لینکی ثبت نشده.</div>'}
       <div class="card about-card ip-info">
         <div class="row"><span>پروفایل مرورگر</span><b class="ltr-b">${esc(g.email)}${g.pname ? ' («' + esc(g.pname) + '»)' : ''}</b></div>
         <div class="row"><span>ثبت‌نام با جیمیل</span><b class="ltr-b">${esc(n.mail || g.email)}</b></div>
