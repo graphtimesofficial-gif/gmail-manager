@@ -67,14 +67,24 @@
     if (/^[a-z][a-z0-9+.-]*:/i.test(u)) return u;
     return 'https://' + u;
   }
-  function openUrl(u) {
+  const isNative = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  const isWindows = () => /Windows/i.test(navigator.userAgent);
+  const openerOn = () => localStorage.getItem('gm_opener') === '1';
+  function openUrl(u, prof) {
     if (!u) return;
+    if (prof && !isNative() && isWindows() && openerOn() && /^https?:/i.test(u) && (prof.email || prof.pname)) {
+      const link = 'gmopen://open?b=' + encodeURIComponent(prof.browser || 'chrome') + '&p=' + encodeURIComponent(prof.pname || prof.email) + '&u=' + encodeURIComponent(u);
+      window.location.href = link; return;
+    }
     if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
       window.location.href = u; // Capacitor opens external links in the browser / matching app
     } else {
       window.open(u, '_blank', 'noopener');
     }
   }
+  const FMT = (() => { try { return new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { return null; } })();
+  const fdate = (t) => (t ? (FMT ? FMT.format(new Date(t)) : new Date(t).toLocaleString()) : 'ثبت نشده (قبل از اضافه شدن تاریخ)');
+  const browserName = (b) => (b === 'edge' ? 'Edge' : 'Chrome');
   function countDesc(nodes) { let c = 0; (nodes || []).forEach((n) => { c += 1 + countDesc(n.children); }); return c; }
   function countLinks(nodes) { let c = 0; (nodes || []).forEach((n) => { if (n.url) c++; c += countLinks(n.children); }); return c; }
   function colorFor(s) { let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return COLORS[h % COLORS.length]; }
@@ -95,7 +105,7 @@
     return s.replace(new RegExp(q, 'gi'), (m) => '<mark>' + m + '</mark>');
   }
   const match = (...vals) => vals.some((v) => (v || '').toLowerCase().includes(query.toLowerCase()));
-  function subtreeHit(n) { return match(n.title, n.url, n.note, typeOf(n.type).name) || (n.children || []).some(subtreeHit); }
+  function subtreeHit(n) { return match(n.title, n.url, n.note, n.mail, typeOf(n.type).name) || (n.children || []).some(subtreeHit); }
 
   /* ---------- screens ---------- */
   function show(id, push) {
@@ -119,8 +129,8 @@
     const list = $('#gmail-list');
     if (!all.length) {
       list.innerHTML = `<div class="empty"><div class="ill"><svg viewBox="0 0 24 24"><path d="M3 5h18a1 1 0 011 1v12a1 1 0 01-1 1H3a1 1 0 01-1-1V6a1 1 0 011-1zm1 2.4V17h16V7.4l-8 5.6z"/></svg></div>
-        <h3>هنوز جیمیلی ثبت نکردی</h3><div>از اینجا شروع کن:</div>
-        <ol><li>دکمه نارنجی + را بزن و آدرس جیمیل را ثبت کن.</li><li>روی جیمیل بزن و زیرشاخه‌ها (هارک، ChatGPT، سایت‌ها…) را با لینک اضافه کن.</li><li>هر زیرشاخه می‌تواند زیرشاخه خودش را داشته باشد.</li></ol></div>`;
+        <h3>هنوز پروفایلی ثبت نکردی</h3><div>از اینجا شروع کن:</div>
+        <ol><li>دکمه نارنجی + را بزن و پروفایل مرورگرت را با جیمیلش ثبت کن.</li><li>روی پروفایل بزن و اکانت‌هایی که در آن ساختی (هارک، ChatGPT، سایت‌ها…) را با لینک و جیمیل ثبت‌نام اضافه کن.</li><li>هر اکانت می‌تواند زیرشاخه خودش را داشته باشد.</li></ol></div>`;
       return;
     }
     const items = all.filter((g) => !query || match(g.email, g.label, g.note) || (g.children || []).some(subtreeHit));
@@ -129,8 +139,8 @@
       const c = countDesc(g.children);
       return `<div class="card gcard${isDesk() && g.id === current ? ' sel' : ''}" data-id="${g.id}">
         <div class="tile" style="background:${colorFor(g.email)}">${esc((g.label || g.email).trim().charAt(0) || 'G')}</div>
-        <div class="gmeta"><div class="email">${hl(g.email)}</div><div class="label">${g.label ? hl(g.label) : 'بدون برچسب'}</div></div>
-        <span class="badge">${fa(c)} اتصال</span>
+        <div class="gmeta"><div class="email">${hl(g.email)}</div><div class="label">${browserName(g.browser)}${g.pname ? ' · ' + hl(g.pname) : ''}${g.label ? ' · ' + hl(g.label) : ''}</div></div>
+        <span class="badge">${fa(c)} اکانت</span>
         <span class="chev"><svg viewBox="0 0 24 24"><path d="M8.6 5.4L10 4l8 8-8 8-1.4-1.4L15.2 12z"/></svg></span></div>`;
     }).join('');
   }
@@ -147,14 +157,14 @@
     document.body.classList.toggle('no-sel', !g);
     if (!g) {
       if (isDesk()) {
-        $('#tree').innerHTML = `<div class="empty desk-empty"><div class="ill"><svg viewBox="0 0 24 24"><path d="M3 5h18a1 1 0 011 1v12a1 1 0 01-1 1H3a1 1 0 01-1-1V6a1 1 0 011-1zm1 2.4V17h16V7.4l-8 5.6z"/></svg></div><h3>${data.gmails.length ? 'یک جیمیل را از لیست انتخاب کن' : 'اول یک جیمیل اضافه کن'}</h3><div>اتصال‌ها و لینک‌هایش اینجا به‌صورت درختی نمایش داده می‌شود.</div></div>`;
+        $('#tree').innerHTML = `<div class="empty desk-empty"><div class="ill"><svg viewBox="0 0 24 24"><path d="M3 5h18a1 1 0 011 1v12a1 1 0 01-1 1H3a1 1 0 01-1-1V6a1 1 0 011-1zm1 2.4V17h16V7.4l-8 5.6z"/></svg></div><h3>${data.gmails.length ? 'یک پروفایل را از لیست انتخاب کن' : 'اول یک پروفایل اضافه کن'}</h3><div>اکانت‌ها و لینک‌هایش اینجا به‌صورت درختی نمایش داده می‌شود.</div></div>`;
       } else show('screen-home');
       return;
     }
     $('#detail-tile').textContent = (g.label || g.email).trim().charAt(0) || 'G';
     $('#detail-tile').style.background = colorFor(g.email);
     $('#detail-email').textContent = g.email;
-    $('#detail-label').textContent = (g.label ? g.label + ' · ' : '') + fa(countDesc(g.children)) + ' اتصال';
+    $('#detail-label').textContent = 'پروفایل ' + browserName(g.browser) + (g.pname ? ' «' + g.pname + '»' : '') + ' · ' + fa(countDesc(g.children)) + ' اکانت';
     $('#detail-note').textContent = g.note || '';
     $('#detail-cred').innerHTML = `<span class="cred-chip">📧 <span class="v">${esc(g.email)}</span><button data-copy-email="1">کپی</button></span>`
       + (g.pw ? `<span class="cred-chip">🔑 <span class="v" id="pw-mask">••••••••</span><button data-pw="show">نمایش</button><button data-pw="copy">کپی</button></span>` : `<span class="cred-chip muted">🔑 رمز ثبت نشده <button data-pw="add">افزودن</button></span>`)
@@ -164,31 +174,34 @@
     const tree = $('#tree');
     if (!(g.children || []).length) {
       tree.innerHTML = `<div class="empty"><div class="ill"><svg viewBox="0 0 24 24"><path d="M6 3a3 3 0 011 5.83V11h6a2 2 0 002-2v-.17a3 3 0 112 0V9a4 4 0 01-4 4H7v2.17A3 3 0 116 15V8.83A3 3 0 016 3z"/></svg></div>
-        <h3>هنوز اتصالی نیست</h3><div>با دکمه + اولین اکانت یا سایتی که با این جیمیل ساختی را اضافه کن.</div></div>`;
+        <h3>هنوز اکانتی نیست</h3><div>با دکمه + اولین اکانت یا سایتی که در این پروفایل ساختی را اضافه کن.</div></div>`;
       return;
     }
-    tree.innerHTML = renderNodes(g.children);
+    const view = localStorage.getItem('gm_view') || 'diagram';
+    document.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('primary', b.dataset.view === view));
+    $('#btn-expand-all').hidden = $('#btn-collapse-all').hidden = view === 'diagram';
+    tree.classList.toggle('is-diagram', view === 'diagram');
+    tree.innerHTML = view === 'diagram' ? renderDiagram(g) : renderNodes(g.children);
   }
   function renderNodes(nodes) {
     return nodes.filter((n) => !query || subtreeHit(n)).map((n) => {
       const kids = n.children || [];
       const open = query ? true : openSet.has(n.id);
       const t = typeOf(n.type);
-      const hit = query && match(n.title, n.url, n.note);
-      const title = n.url
-        ? `<span class="ntitle is-link">${hl(n.title)} <span class="ext">↗</span></span>`
-        : `<span class="ntitle">${hl(n.title)}</span>`;
+      const hit = query && match(n.title, n.url, n.note, n.mail);
+      const title = `<span class="ntitle${n.url ? ' is-link' : ''}">${hl(n.title)}</span>`;
       return `<div class="node" data-id="${n.id}">
         <div class="nrow${hit ? ' hit' : ''}${n.url ? ' has-link' : ''}" data-row="${n.id}" title="${n.url ? esc(n.url) : ''}">
           <button class="toggle ${kids.length ? (open ? 'open' : '') : 'none'}" data-toggle="${n.id}" aria-label="باز/بسته"><svg viewBox="0 0 24 24"><path d="M8.6 5.4L10 4l8 8-8 8-1.4-1.4L15.2 12z"/></svg></button>
           <div class="ntype" title="${t.name}">${t.icon}</div>
           <div class="nmain">${title}
             ${n.url ? `<div class="nurl">${hl(n.url)}</div>` : ''}
+            ${n.mail ? `<div class="nmail">✉️ <span>${hl(n.mail)}</span></div>` : ''}
             ${n.note ? `<div class="nnote">${hl(n.note)}</div>` : ''}
           </div>
           ${n.pw || n.user ? '<span class="kbadge" title="اطلاعات ورود">🔑</span>' : ''}
           ${kids.length ? `<span class="ncount">${fa(countDesc(kids))}</span>` : ''}
-          <button class="nmore" data-more="${n.id}" aria-label="گزینه‌ها"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
+          ${n.url ? `<button class="ngo" data-go="${n.id}" title="باز کردن لینک" aria-label="باز کردن لینک">↗</button>` : ''}
         </div>
         ${kids.length && open ? `<div class="children">${renderNodes(kids)}</div>` : ''}
       </div>`;
@@ -200,18 +213,69 @@
     if (o) { e.preventDefault(); const r = findNode(g.children, o.dataset.open); if (r) openUrl(r.node.url); return; }
     const t = e.target.closest('[data-toggle]');
     if (t) { const id = t.dataset.toggle; openSet.has(id) ? openSet.delete(id) : openSet.add(id); saveOpen(); renderDetail(); return; }
-    const m = e.target.closest('[data-more]');
-    if (m) { nodeMenu(m.dataset.more); return; }
+    const go = e.target.closest('[data-go]');
+    if (go) { const r = findNode(g.children, go.dataset.go); if (r) openUrl(r.node.url, g); return; }
+    if (e.target.closest('[data-zoom]')) { const z = e.target.closest('[data-zoom]').dataset.zoom; zoom = z === 'in' ? Math.min(zoom + 0.15, 1.6) : z === 'out' ? Math.max(zoom - 0.15, 0.4) : 1; const o = $('#org'); if (o) o.style.zoom = zoom; return; }
+    if (e.target.closest('[data-root]')) { gmailForm(g.id); return; }
     const row = e.target.closest('[data-row]');
-    if (row) {
-      const r = findNode(g.children, row.dataset.row); if (!r) return;
-      if (r.node.url) openUrl(r.node.url);
-      else if ((r.node.children || []).length) { const id = r.node.id; openSet.has(id) ? openSet.delete(id) : openSet.add(id); saveOpen(); renderDetail(); }
-      else nodeMenu(r.node.id);
-    }
+    if (row) itemPage(row.dataset.row);
   });
   $('#btn-back').onclick = () => history.back();
-  $('#btn-open-gmail').onclick = () => { const g = gmail(); if (g) openUrl('https://mail.google.com/mail/u/?authuser=' + encodeURIComponent(g.email)); };
+  $('#btn-open-gmail').onclick = () => { const g = gmail(); if (g) openUrl('https://mail.google.com/mail/u/?authuser=' + encodeURIComponent(g.email), g); };
+  document.querySelectorAll('[data-view]').forEach((b) => b.onclick = () => { localStorage.setItem('gm_view', b.dataset.view); renderDetail(); });
+  let zoom = 1;
+  function renderDiagram(g) {
+    const box = (n) => {
+      const t = typeOf(n.type); let host = '';
+      try { host = n.url ? new URL(n.url).hostname.replace(/^www\./, '') : ''; } catch (e) { host = n.url || ''; }
+      const hit = query && match(n.title, n.url, n.note, n.mail);
+      return `<div class="obox${n.url ? ' has-link' : ''}${hit ? ' hit' : ''}" data-row="${n.id}"><span class="oic">${t.icon}</span><b>${hl(n.title)}</b>${host ? `<small>${esc(host)}</small>` : ''}${n.mail && n.mail !== g.email ? `<small class="om">✉️ ${esc(n.mail)}</small>` : ''}</div>`;
+    };
+    const branch = (ns) => ns.filter((n) => !query || subtreeHit(n)).map((n) => `<li>${box(n)}${(n.children || []).length ? `<ul>${branch(n.children)}</ul>` : ''}</li>`).join('');
+    return `<div class="org-tools"><button class="chip-btn" data-zoom="out">－</button><button class="chip-btn" data-zoom="reset">۱۰۰٪</button><button class="chip-btn" data-zoom="in">＋</button></div>
+      <div class="org-wrap"><div class="org" id="org" style="zoom:${zoom}"><ul><li><div class="obox root" data-root="1"><span class="oic">🧭</span><b>${esc(g.email)}</b><small>پروفایل ${browserName(g.browser)}${g.pname ? ' «' + esc(g.pname) + '»' : ''}</small></div><ul>${branch(g.children)}</ul></li></ul></div></div>`;
+  }
+  function itemPage(id) {
+    const g = gmail(); const r = findNode(g.children, id); if (!r) return; const n = r.node; const t = typeOf(n.type);
+    const kids = n.children || [];
+    openSheet(`<div class="ip-head"><div class="ntype big">${t.icon}</div><div><h3>${esc(n.title)}</h3><div class="sub">${t.name}${r.parent ? ' · زیرِ «' + esc(r.parent.title) + '»' : ''}</div></div></div>
+      ${n.url ? `<div class="ip-link"><div class="ip-url" id="ip-url">${esc(n.url)}</div><div class="ip-btns"><button class="btn" id="ip-open">↗ باز کردن در پروفایل ${browserName(g.browser)}</button><button class="btn ghost" id="ip-copy">📋 کپی لینک</button></div></div>` : '<div class="sub">لینکی ثبت نشده.</div>'}
+      <div class="card about-card ip-info">
+        <div class="row"><span>پروفایل مرورگر</span><b class="ltr-b">${esc(g.email)}${g.pname ? ' («' + esc(g.pname) + '»)' : ''}</b></div>
+        <div class="row"><span>ثبت‌نام با جیمیل</span><b class="ltr-b">${esc(n.mail || g.email)}</b></div>
+        ${n.user ? `<div class="row"><span>نام کاربری</span><b class="ltr-b">${esc(n.user)} <button class="mini" id="ip-cu">کپی</button></b></div>` : ''}
+        ${n.pw ? `<div class="row"><span>رمز</span><b class="ltr-b"><span id="ip-pw">••••••••</span> <button class="mini" id="ip-sp">نمایش</button><button class="mini" id="ip-cp">کپی</button></b></div>` : ''}
+        <div class="row"><span>تاریخ ثبت</span><b>${fdate(n.created)}</b></div>
+        ${n.updated && n.updated !== n.created ? `<div class="row"><span>آخرین ویرایش</span><b>${fdate(n.updated)}</b></div>` : ''}
+        <div class="row"><span>زیرشاخه‌ها</span><b>${fa(countDesc(kids))}</b></div>
+      </div>
+      ${n.note ? `<div class="changelog">${esc(n.note)}</div>` : ''}
+      ${kids.length ? `<div class="sec-title">زیرشاخه‌ها</div><div class="ip-kids">${kids.map((k) => `<button class="chip-btn" data-kid="${k.id}">${typeOf(k.type).icon} ${esc(k.title)}</button>`).join('')}</div>` : ''}
+      <div class="ip-actions">
+        <button class="chip-btn" data-a="add">➕ زیرشاخه</button><button class="chip-btn" data-a="edit">✏️ ویرایش</button><button class="chip-btn" data-a="up">⬆️ بالا</button><button class="chip-btn danger-chip" data-a="del">🗑️ حذف</button>
+      </div>`, (b) => {
+      const q = (x) => b.querySelector(x);
+      if (q('#ip-open')) q('#ip-open').onclick = () => openUrl(n.url, g);
+      if (q('#ip-copy')) q('#ip-copy').onclick = () => copyText(n.url);
+      if (q('#ip-cu')) q('#ip-cu').onclick = () => copyText(n.user);
+      if (q('#ip-cp') || q('#ip-sp')) {
+        const withPw = async (fn) => { const pw = await decS(n.pw); if (pw === null) { toast('این رمز با رمز ورود فعلی باز نمی‌شود'); return; } fn(pw); };
+        q('#ip-cp').onclick = () => withPw(copyText);
+        q('#ip-sp').onclick = () => withPw((pw) => { const m = q('#ip-pw'); const on = m.dataset.on === '1'; m.textContent = on ? '••••••••' : pw; m.dataset.on = on ? '' : '1'; q('#ip-sp').textContent = on ? 'نمایش' : 'پنهان'; });
+      }
+      b.querySelectorAll('[data-kid]').forEach((k) => k.onclick = () => { closeSheet(); setTimeout(() => itemPage(k.dataset.kid), 300); });
+      b.querySelector('.ip-actions').onclick = (e) => {
+        const a = e.target.closest('[data-a]'); if (!a) return; const act = a.dataset.a;
+        if (act === 'add') { closeSheet(); setTimeout(() => nodeForm(null, id), 300); }
+        if (act === 'edit') { closeSheet(); setTimeout(() => nodeForm(id, null), 300); }
+        if (act === 'up') { const i = r.list.indexOf(n); if (i > 0) { r.list.splice(i, 1); r.list.splice(i - 1, 0, n); touchCur(); save(); renderDetail(); toast('جابه‌جا شد'); } }
+        if (act === 'del') {
+          const c = countDesc(n.children);
+          confirmBox('حذف شود؟', `«${n.title}»${c ? ' و ' + fa(c) + ' زیرشاخه آن' : ''} حذف می‌شود.`, () => { r.list.splice(r.list.indexOf(n), 1); touchCur(); save(); renderDetail(); toast('حذف شد'); });
+        }
+      };
+    });
+  }
   $('#btn-expand-all').onclick = () => {
     const g = gmail(); const walk = (ns) => ns.forEach((n) => { if ((n.children || []).length) openSet.add(n.id); walk(n.children || []); });
     walk(g.children || []); saveOpen(); renderDetail(); toast('همه شاخه‌ها باز شد');
@@ -250,26 +314,30 @@
 
   function gmailForm(id) {
     const g = id ? data.gmails.find((x) => x.id === id) : null;
-    openSheet(`<h3>${g ? 'ویرایش جیمیل' : 'افزودن جیمیل'}</h3><div class="sub">فقط آدرس را می‌نویسی؛ وارد جیمیل نمی‌شوی.</div>
-      <div class="field"><label>آدرس جیمیل *</label><input id="f-email" class="ltr" type="email" inputmode="email" placeholder="name@gmail.com" value="${esc(g ? g.email : '')}"></div>
+    let br = (g && g.browser) || 'chrome';
+    openSheet(`<h3>${g ? 'ویرایش پروفایل' : 'افزودن پروفایل مرورگر'}</h3><div class="sub">جیمیلی که پروفایل مرورگر با آن ساخته شده را بنویس؛ وارد جیمیل نمی‌شوی.</div>
+      <div class="field"><label>جیمیل پروفایل *</label><input id="f-email" class="ltr" type="email" inputmode="email" placeholder="name@gmail.com" value="${esc(g ? g.email : '')}"></div>
+      <div class="field"><label>مرورگر</label><div class="seg" id="f-br"><span data-b="chrome" class="${br === 'chrome' ? 'sel' : ''}">Chrome</span><span data-b="edge" class="${br === 'edge' ? 'sel' : ''}">Edge</span></div></div>
+      <div class="field"><label>نام پروفایل در مرورگر (اختیاری؛ برای پروفایلی که با ایمیل وارد نشده)</label><input id="f-pname" placeholder="مثلاً mn" value="${esc(g ? g.pname : '')}"></div>
       <div class="field"><label>برچسب (اختیاری)</label><input id="f-label" placeholder="مثلاً کاری، شخصی" value="${esc(g ? g.label : '')}"></div>
       <div class="sec-title">🔐 اطلاعات امنیتی (رمزنگاری‌شده)</div>
-      <div class="field"><label>رمز جیمیل</label>${pwField('f-pw', '', 'رمز این جیمیل')}</div>
+      <div class="field"><label>رمز جیمیل پروفایل</label>${pwField('f-pw', '', 'رمز این جیمیل')}</div>
       <div class="field"><label>ایمیل بازیابی</label><input id="f-rec" class="ltr" inputmode="email" value="${esc(g ? g.recEmail : '')}"></div>
       <div class="field"><label>شماره بازیابی</label><input id="f-phone" class="ltr" inputmode="tel" value="${esc(g ? g.recPhone : '')}"></div>
       <label class="check"><input type="checkbox" id="f-tfa" ${g && g.tfa ? 'checked' : ''}> تأیید دومرحله‌ای (2FA) فعال است</label>
       <div class="field"><label>یادداشت (اختیاری)</label><textarea id="f-note">${esc(g ? g.note : '')}</textarea></div>
       <button class="btn" id="f-save">${g ? 'ذخیره تغییرات' : 'ثبت جیمیل'}</button>`, async (b) => {
+      b.querySelector('#f-br').onclick = (e) => { const t = e.target.closest('[data-b]'); if (!t) return; br = t.dataset.b; b.querySelectorAll('#f-br span').forEach((x) => x.classList.toggle('sel', x === t)); };
       if (g && g.pw) { const v = await decS(g.pw); if (v !== null) b.querySelector('#f-pw').value = v; }
       b.querySelector('#f-save').onclick = async () => {
         const email = b.querySelector('#f-email').value.trim();
         if (!email) { toast('آدرس جیمیل را بنویس'); return; }
         const label = b.querySelector('#f-label').value.trim(), note = b.querySelector('#f-note').value.trim();
         const pw = await encS(b.querySelector('#f-pw').value);
-        const extra = { recEmail: b.querySelector('#f-rec').value.trim(), recPhone: b.querySelector('#f-phone').value.trim(), tfa: b.querySelector('#f-tfa').checked, pw };
+        const extra = { browser: br, pname: b.querySelector('#f-pname').value.trim(), recEmail: b.querySelector('#f-rec').value.trim(), recPhone: b.querySelector('#f-phone').value.trim(), tfa: b.querySelector('#f-tfa').checked, pw };
         if (g) Object.assign(g, { email, label, note, updated: Date.now() }, extra);
         else data.gmails.push(Object.assign({ id: uid(), email, label, note, children: [], created: Date.now(), updated: Date.now() }, extra));
-        save(); closeSheet(); renderHome(); if (g) renderDetail(); toast(g ? 'ذخیره شد' : 'جیمیل ثبت شد');
+        save(); closeSheet(); renderHome(); if (g) renderDetail(); toast(g ? 'ذخیره شد' : 'پروفایل ثبت شد');
       };
       setTimeout(() => b.querySelector('#f-email').focus(), 250);
     });
@@ -292,6 +360,11 @@
       };
     });
   }
+  function allMails() {
+    const set = new Set();
+    data.gmails.forEach((g) => { set.add(g.email); const w = (ns) => (ns || []).forEach((n) => { if (n.mail) set.add(n.mail); w(n.children); }); w(g.children); });
+    return [...set].filter(Boolean);
+  }
   function nodeForm(nodeId, parentId) {
     const g = gmail(); const r = nodeId ? findNode(g.children, nodeId) : null; const n = r ? r.node : null;
     const parent = parentId ? findNode(g.children, parentId).node : null;
@@ -299,6 +372,7 @@
     openSheet(`<h3>${n ? 'ویرایش' : 'افزودن زیرشاخه'}</h3>
       <div class="sub">${n ? '' : 'زیرِ: ' + esc(parent ? parent.title : g.email)}</div>
       <div class="field"><label>عنوان *</label><input id="f-title" placeholder="مثلاً اکانت هارک، ربات تلگرام" value="${esc(n ? n.title : '')}"></div>
+      <div class="field"><label>ثبت‌نام با جیمیل</label><input id="f-mail" class="ltr" inputmode="email" list="mail-list" value="${esc(n ? (n.mail || g.email) : g.email)}"><datalist id="mail-list">${allMails().map((m) => `<option value="${esc(m)}">`).join('')}</datalist></div>
       <div class="field"><label>لینک</label><input id="f-url" class="ltr" inputmode="url" placeholder="https://… یا @username" value="${esc(n ? n.url : '')}"></div>
       <div class="field"><label>نوع</label><div class="types">${TYPES.map((t) => `<span class="type${t.id === sel ? ' sel' : ''}" data-t="${t.id}">${t.icon} ${t.name}</span>`).join('')}</div></div>
       <div class="sec-title">🔐 اطلاعات ورود (اختیاری)</div>
@@ -312,9 +386,11 @@
         const title = b.querySelector('#f-title').value.trim(); if (!title) { toast('عنوان را بنویس'); return; }
         const url = normUrl(b.querySelector('#f-url').value), note = b.querySelector('#f-note').value.trim();
         const user = b.querySelector('#f-user').value.trim(), pw = await encS(b.querySelector('#f-pw').value);
-        if (n) Object.assign(n, { title, url, note, type: sel, user, pw });
+        const mail = b.querySelector('#f-mail').value.trim();
+        if (n) Object.assign(n, { title, url, note, type: sel, user, pw, mail, updated: Date.now() });
         else {
-          const item = { id: uid(), title, url, note, type: sel, user, pw, children: [] };
+          const now = Date.now();
+          const item = { id: uid(), title, url, note, type: sel, user, pw, mail, created: now, updated: now, children: [] };
           if (parent) { (parent.children = parent.children || []).push(item); openSet.add(parent.id); saveOpen(); }
           else (g.children = g.children || []).push(item);
         }
@@ -376,6 +452,7 @@
     <div class="menu-item" data-a="add"><span class="mi">➕</span>افزودن جیمیل</div>
     <div class="menu-item" data-a="export"><span class="mi">💾</span>پشتیبان‌گیری</div>
     <div class="menu-item" data-a="import"><span class="mi">📥</span>بازیابی از پشتیبان</div>
+    <div class="menu-item" data-a="opener"><span class="mi">🪟</span>باز کردن لینک در پروفایل (ویندوز)</div>
     <div class="menu-item" data-a="theme"><span class="mi">🎨</span>ظاهر و تم</div>
     <div class="menu-item" data-a="security"><span class="mi">🔐</span>امنیت و رمز ورود</div>
     <div class="menu-item" data-a="sync"><span class="mi">☁️</span>اتصال گوشی و ویندوز (همگام‌سازی)</div>
@@ -392,6 +469,7 @@
         if (a.dataset.a === 'sync') syncSheet();
         if (a.dataset.a === 'security') securitySheet();
         if (a.dataset.a === 'theme') themeSheet();
+        if (a.dataset.a === 'opener') openerSheet();
         if (a.dataset.a === 'update') { show('screen-about', true); checkUpdate(true); }
       }, 300);
     };
@@ -692,6 +770,21 @@
     if (KEYC && ms >= 0 && hiddenAt && Date.now() - hiddenAt >= ms) lock();
   });
 
+  function openerSheet() {
+    const on = openerOn();
+    openSheet(`<h3>باز کردن لینک در پروفایل درست (ویندوز)</h3>
+      <div class="sub">مرورگرها اجازه نمی‌دهند یک صفحه وب پروفایل را انتخاب کند؛ برای همین یک برنامه کوچک کمکی روی ویندوز نصب می‌کنی. بعد از آن هر لینک، خودش در پروفایل Chrome/Edge همان پروفایلی که ثبت کرده‌ای باز می‌شود.</div>
+      <ol class="steps">
+        <li>برنامه کمکی را دانلود و اجرا کن (اگر ویندوز هشدار داد: More info ← Run anyway).</li>
+        <li>پیام «نصب شد» و لیست پروفایل‌های پیداشده را می‌بینی.</li>
+        <li>گزینه زیر را روشن کن. اولین بار مرورگر می‌پرسد «باز شود؟»؛ تیک Always allow را بزن.</li></ol>
+      <button class="btn ghost" id="op-dl">⬇️ دانلود برنامه کمکی ویندوز</button>
+      <label class="check" style="margin-top:14px"><input type="checkbox" id="op-on" ${on ? 'checked' : ''}> برنامه کمکی را نصب کردم؛ لینک‌ها در پروفایل باز شوند</label>
+      <div class="sub">روی گوشی لازم نیست؛ لینک‌ها مثل قبل باز می‌شوند.</div>`, (b) => {
+      b.querySelector('#op-dl').onclick = () => openUrl('https://github.com/graphtimesofficial-gif/gmail-manager/releases/latest/download/GmailManagerOpener.exe');
+      b.querySelector('#op-on').onchange = (e) => { localStorage.setItem('gm_opener', e.target.checked ? '1' : '0'); toast(e.target.checked ? 'فعال شد' : 'غیرفعال شد'); };
+    });
+  }
   function themeSheet() {
     const cur = document.documentElement.dataset.theme || 'dim';
     const T = [['dim', 'نیمه‌تیره', '#17171B', '#212126'], ['dark', 'تیره', '#0B0B0C', '#151517'], ['light', 'روشن', '#F5F3F0', '#FFFFFF']];

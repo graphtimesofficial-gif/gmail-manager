@@ -352,3 +352,59 @@ html[data-theme="light"] .lock-box input{background:#fff}
   .badge{display:none}
   .sync-chip{font-size:11px}
 }
+
+/* ===== diagram (org chart) ===== */
+.tree.is-diagram{padding-left:0;padding-right:0}
+.org-tools{display:flex;gap:6px;justify-content:center;margin:4px 0 6px}
+.org-tools .chip-btn{min-width:44px}
+.org-wrap{overflow:auto;padding:10px 12px 30px;direction:ltr}
+.org{display:inline-block;min-width:100%;text-align:center}
+.org ul{padding-top:22px;position:relative;display:flex;justify-content:center;margin:0;padding-left:0}
+.org > ul{padding-top:0}
+.org li{list-style:none;text-align:center;position:relative;padding:22px 8px 0;display:flex;flex-direction:column;align-items:center}
+.org > ul > li{padding-top:0}
+.org li::before,.org li::after{content:"";position:absolute;top:0;right:50%;border-top:2px solid var(--orange);width:50%;height:22px;opacity:.55}
+.org li::after{right:auto;left:50%;border-left:2px solid var(--orange)}
+.org li:only-child::before,.org li:only-child::after{display:none}
+.org li:only-child{padding-top:22px}
+.org > ul > li:only-child{padding-top:0}
+.org li:first-child::before,.org li:last-child::after{border:0 none}
+.org li:last-child::before{border-right:2px solid var(--orange);border-radius:0 8px 0 0}
+.org li:first-child::after{border-radius:8px 0 0 0}
+.org ul ul::before{content:"";position:absolute;top:0;left:50%;border-left:2px solid var(--orange);width:0;height:22px;opacity:.55}
+.org li:only-child > .obox{position:relative}
+.org ul ul > li:only-child::before{display:block;border:0;border-left:2px solid var(--orange);width:0;left:50%;right:auto;height:22px}
+.obox{direction:rtl;display:inline-flex;flex-direction:column;align-items:center;gap:3px;min-width:120px;max-width:190px;padding:10px 12px;border-radius:16px;background:var(--surface);border:1px solid var(--line);cursor:pointer;transition:border-color .15s,transform .1s,box-shadow .15s}
+.obox:hover{border-color:var(--orange);box-shadow:0 6px 20px rgba(255,106,0,.15)}
+.obox:active{transform:scale(.97)}
+.obox .oic{width:34px;height:34px;border-radius:11px;background:var(--orange-soft);display:grid;place-items:center;font-size:17px}
+.obox b{font-size:13.5px;line-height:1.4;overflow-wrap:anywhere}
+.obox small{font-size:11px;color:var(--muted);direction:ltr;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.obox small.om{color:var(--orange2)}
+.obox.has-link b{color:var(--orange2)}
+.obox.hit{border-color:var(--orange);box-shadow:0 0 0 1px var(--orange) inset}
+.obox.root{background:var(--orange);border-color:var(--orange);color:var(--ink);min-width:170px}
+.obox.root b{color:var(--ink);direction:ltr}.obox.root small{color:rgba(11,11,12,.7)}
+.obox.root .oic{background:rgba(11,11,12,.12)}
+.ngo{flex:none;width:34px;height:34px;border-radius:11px;border:1px solid var(--line);background:var(--surface2);color:var(--orange2);font-size:16px;cursor:pointer}
+.ngo:hover{background:var(--orange);color:var(--ink);border-color:var(--orange)}
+.nmail{font-size:11.5px;color:var(--orange2);direction:ltr;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:isolate}
+/* item page */
+.ip-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.ip-head h3{padding-left:44px;margin:0}
+.ntype.big{width:48px;height:48px;font-size:24px;border-radius:15px}
+.ip-link{background:var(--field);border:1px dashed var(--orange);border-radius:16px;padding:12px;margin-bottom:12px}
+.ip-url{direction:ltr;text-align:left;font-family:monospace;font-size:13px;word-break:break-all;user-select:all;margin-bottom:10px;unicode-bidi:isolate}
+.ip-btns{display:grid;grid-template-columns:1fr auto;gap:8px}
+.ip-btns .btn{margin:0;height:46px;font-size:14px}
+.ip-btns .btn.ghost{padding:0 14px}
+.ip-info{margin:0 0 12px}
+.ip-info .row{gap:10px;align-items:center}
+.ip-info .row b{text-align:left;font-weight:500;font-size:13.5px}
+.ltr-b{direction:ltr;unicode-bidi:isolate;overflow-wrap:anywhere}
+.mini{border:0;background:var(--btn2);border-radius:8px;padding:3px 8px;font-size:12px;cursor:pointer;margin-right:4px}
+.mini:hover{background:var(--orange);color:var(--ink)}
+.ip-kids,.ip-actions{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.ip-actions{border-top:1px solid var(--line);padding-top:12px;margin-top:6px}
+.danger-chip{color:var(--danger)}
+@media (max-width:480px){.ip-btns{grid-template-columns:1fr}.obox{min-width:100px;max-width:150px;padding:8px}.obox b{font-size:12.5px}}

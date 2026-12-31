@@ -140,6 +140,22 @@ jobs:
             GmailManager-MohammadGhasemi.apk
             dist/GmailManager-Web.html
 
+  windows-opener:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile opener
+        shell: pwsh
+        run: |
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $csc /nologo /target:winexe /codepage:65001 /optimize+ /out:GmailManagerOpener.exe /win32icon:opener\icon.ico /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll opener\GmailManagerOpener.cs
+          if (!(Test-Path GmailManagerOpener.exe)) { exit 1 }
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          files: GmailManagerOpener.exe
+
   preview:
     runs-on: ubuntu-latest
     steps:
