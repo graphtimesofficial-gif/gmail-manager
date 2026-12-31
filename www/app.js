@@ -369,6 +369,7 @@
     <div class="menu-item" data-a="add"><span class="mi">➕</span>افزودن جیمیل</div>
     <div class="menu-item" data-a="export"><span class="mi">💾</span>پشتیبان‌گیری</div>
     <div class="menu-item" data-a="import"><span class="mi">📥</span>بازیابی از پشتیبان</div>
+    <div class="menu-item" data-a="theme"><span class="mi">🎨</span>ظاهر و تم</div>
     <div class="menu-item" data-a="security"><span class="mi">🔐</span>امنیت و رمز ورود</div>
     <div class="menu-item" data-a="sync"><span class="mi">☁️</span>اتصال گوشی و ویندوز (همگام‌سازی)</div>
     <div class="menu-item" data-a="update"><span class="mi">⬆️</span>بررسی بروزرسانی</div>
@@ -383,6 +384,7 @@
         if (a.dataset.a === 'about') show('screen-about', true);
         if (a.dataset.a === 'sync') syncSheet();
         if (a.dataset.a === 'security') securitySheet();
+        if (a.dataset.a === 'theme') themeSheet();
         if (a.dataset.a === 'update') { show('screen-about', true); checkUpdate(true); }
       }, 300);
     };
@@ -683,6 +685,18 @@
     if (KEYC && ms >= 0 && hiddenAt && Date.now() - hiddenAt >= ms) lock();
   });
 
+  function themeSheet() {
+    const cur = document.documentElement.dataset.theme || 'dim';
+    const T = [['dim', 'نیمه‌تیره', '#17171B', '#212126'], ['dark', 'تیره', '#0B0B0C', '#151517'], ['light', 'روشن', '#F5F3F0', '#FFFFFF']];
+    openSheet(`<h3>ظاهر و تم</h3><div class="sub">رنگ اصلی همیشه نارنجی می‌ماند.</div>
+      <div class="themes">${T.map(([id, name, a, b]) => `<button class="theme-opt${id === cur ? ' sel' : ''}" data-th="${id}"><span class="sw" style="background:${a}"><i style="background:${b}"></i><b></b></span>${name}</button>`).join('')}</div>`, (bd) => {
+      bd.querySelector('.themes').onclick = (e) => {
+        const t = e.target.closest('[data-th]'); if (!t) return;
+        document.documentElement.dataset.theme = t.dataset.th; localStorage.setItem('gm_theme', t.dataset.th);
+        bd.querySelectorAll('.theme-opt').forEach((x) => x.classList.toggle('sel', x === t));
+      };
+    });
+  }
   function deskInit() {
     if (isDesk() && !gmail() && data.gmails.length) current = data.gmails[0].id;
     renderDetail(); renderHome();
