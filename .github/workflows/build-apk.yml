@@ -66,12 +66,49 @@ jobs:
             sed -i 's#<style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">#<style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">\n        <item name="android:statusBarColor">\#0B0B0C</item>\n        <item name="android:navigationBarColor">\#0B0B0C</item>\n        <item name="android:windowBackground">\#0B0B0C</item>#' $RES/values/styles.xml
           fi
 
+      - name: Fixed signing + text zoom fix
+        run: |
+          cat >> android/app/build.gradle <<'GRADLE'
+
+          android {
+              signingConfigs {
+                  fixed {
+                      storeFile file("../../keystore/debug.keystore")
+                      storePassword "android"
+                      keyAlias "androiddebugkey"
+                      keyPassword "android"
+                  }
+              }
+              buildTypes {
+                  debug { signingConfig signingConfigs.fixed }
+                  release { signingConfig signingConfigs.fixed }
+              }
+          }
+          GRADLE
+          MA=$(find android/app/src/main/java -name MainActivity.java)
+          cat > "$MA" <<'JAVA'
+          package com.mohammadghasemi.gmailmanager;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  try { getBridge().getWebView().getSettings().setTextZoom(100); } catch (Exception e) { }
+              }
+          }
+          JAVA
+          tail -20 android/app/build.gradle
+
       - name: Build APK
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
           cp app/build/outputs/apk/debug/app-debug.apk ../GmailManager-MohammadGhasemi.apk
+          unzip -p ../GmailManager-MohammadGhasemi.apk META-INF/CERT.RSA | openssl pkcs7 -inform DER -print_certs | grep -i subject
 
       - name: Build web (Windows) version
         run: python3 tools/build_web.py
