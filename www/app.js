@@ -176,10 +176,10 @@
       const t = typeOf(n.type);
       const hit = query && match(n.title, n.url, n.note);
       const title = n.url
-        ? `<a class="ntitle" href="#" data-open="${n.id}">${hl(n.title)}</a>`
+        ? `<span class="ntitle is-link">${hl(n.title)} <span class="ext">↗</span></span>`
         : `<span class="ntitle">${hl(n.title)}</span>`;
       return `<div class="node" data-id="${n.id}">
-        <div class="nrow${hit ? ' hit' : ''}">
+        <div class="nrow${hit ? ' hit' : ''}${n.url ? ' has-link' : ''}" data-row="${n.id}" title="${n.url ? esc(n.url) : ''}">
           <button class="toggle ${kids.length ? (open ? 'open' : '') : 'none'}" data-toggle="${n.id}" aria-label="باز/بسته"><svg viewBox="0 0 24 24"><path d="M8.6 5.4L10 4l8 8-8 8-1.4-1.4L15.2 12z"/></svg></button>
           <div class="ntype" title="${t.name}">${t.icon}</div>
           <div class="nmain">${title}
@@ -201,7 +201,14 @@
     const t = e.target.closest('[data-toggle]');
     if (t) { const id = t.dataset.toggle; openSet.has(id) ? openSet.delete(id) : openSet.add(id); saveOpen(); renderDetail(); return; }
     const m = e.target.closest('[data-more]');
-    if (m) { nodeMenu(m.dataset.more); }
+    if (m) { nodeMenu(m.dataset.more); return; }
+    const row = e.target.closest('[data-row]');
+    if (row) {
+      const r = findNode(g.children, row.dataset.row); if (!r) return;
+      if (r.node.url) openUrl(r.node.url);
+      else if ((r.node.children || []).length) { const id = r.node.id; openSet.has(id) ? openSet.delete(id) : openSet.add(id); saveOpen(); renderDetail(); }
+      else nodeMenu(r.node.id);
+    }
   });
   $('#btn-back').onclick = () => history.back();
   $('#btn-open-gmail').onclick = () => { const g = gmail(); if (g) openUrl('https://mail.google.com/mail/u/?authuser=' + encodeURIComponent(g.email)); };

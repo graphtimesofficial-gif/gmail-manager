@@ -286,3 +286,12 @@ html[data-theme="light"] .lock-box input{background:#fff}
 .theme-opt .sw{width:100%;height:64px;border-radius:12px;position:relative;overflow:hidden;border:1px solid rgba(128,128,128,.25)}
 .theme-opt .sw i{position:absolute;right:8px;left:8px;top:10px;height:18px;border-radius:6px}
 .theme-opt .sw b{position:absolute;left:8px;bottom:8px;width:20px;height:20px;border-radius:7px;background:#FF6A00}
+
+.nrow{cursor:pointer;transition:border-color .15s,background .15s,transform .1s}
+.nrow.has-link:hover{border-color:var(--orange);background:linear-gradient(90deg,var(--surface),var(--orange-soft))}
+.nrow:active{transform:scale(.99)}
+.ntitle.is-link{color:var(--orange2)}
+.ntitle .ext{font-size:12px;opacity:0;transition:opacity .15s}
+.nrow.has-link:hover .ext{opacity:1}
+.nrow:focus,.ntitle:focus,a:focus{outline:none}
+@media (hover:none){.ntitle .ext{opacity:.7}}
