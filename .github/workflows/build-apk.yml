@@ -46,7 +46,8 @@ jobs:
           cp keystore/debug.keystore ~/.android/debug.keystore
 
       - name: App version
-        run: echo "window.APP_VERSION = { name: \"1.0.${{ github.run_number }}\", code: ${{ github.run_number }} };" > www/version.js
+        run: |
+          echo 'window.APP_VERSION = { name: "1.0.${{ github.run_number }}", code: ${{ github.run_number }} };' > www/version.js
 
       - name: Add Android platform
         run: |
