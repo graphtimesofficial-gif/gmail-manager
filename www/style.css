@@ -135,3 +135,12 @@ a.ntitle{color:var(--orange2)}
 .credit{margin-top:28px;color:var(--muted)}
 .credit b{color:var(--orange)}
 mark{background:var(--orange);color:#0B0B0C;border-radius:4px;padding:0 2px}
+
+.update-banner{display:flex;align-items:center;gap:12px;margin:4px 18px 8px;padding:12px 14px;border-radius:18px;background:linear-gradient(135deg,#FF6A00,#FF8A3D);color:#0B0B0C}
+.update-banner[hidden]{display:none}
+.ub-icon{width:38px;height:38px;border-radius:12px;background:rgba(11,11,12,.15);display:grid;place-items:center;font-size:18px}
+.ub-text{flex:1;display:flex;flex-direction:column;font-size:13px}
+.ub-text b{font-size:15px}
+.ub-btn{border:0;background:#0B0B0C;color:#FF8A3D;font-weight:700;border-radius:12px;padding:10px 14px;cursor:pointer}
+.changelog{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:13px;color:var(--muted);white-space:pre-wrap;max-height:200px;overflow:auto;margin-bottom:10px}
+#update-status:empty{display:none}

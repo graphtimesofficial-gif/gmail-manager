@@ -293,6 +293,7 @@
     <div class="menu-item" data-a="add"><span class="mi">➕</span>افزودن جیمیل</div>
     <div class="menu-item" data-a="export"><span class="mi">💾</span>پشتیبان‌گیری</div>
     <div class="menu-item" data-a="import"><span class="mi">📥</span>بازیابی از پشتیبان</div>
+    <div class="menu-item" data-a="update"><span class="mi">⬆️</span>بررسی بروزرسانی</div>
     <div class="menu-item" data-a="about"><span class="mi">ℹ️</span>درباره (توسعه‌دهنده: محمد قاسمی)</div>`, (b) => {
     b.onclick = (e) => {
       const a = e.target.closest('[data-a]'); if (!a) return;
@@ -302,6 +303,7 @@
         if (a.dataset.a === 'export') exportData();
         if (a.dataset.a === 'import') importData();
         if (a.dataset.a === 'about') show('screen-about', true);
+        if (a.dataset.a === 'update') { show('screen-about', true); checkUpdate(true); }
       }, 300);
     };
   });
@@ -331,6 +333,53 @@
       };
     });
   }
+
+
+  /* ---------- in-app update (GitHub Releases) ---------- */
+  const REPO = 'graphtimesofficial-gif/gmail-manager';
+  const VER = window.APP_VERSION || { name: 'dev', code: 0 };
+  $('#app-ver').textContent = VER.name === 'dev' ? 'توسعه' : fa(VER.name);
+  let latest = null;
+  async function checkUpdate(manual) {
+    const st = $('#update-status');
+    if (manual) st.textContent = 'در حال بررسی…';
+    try {
+      const r = await fetch('https://api.github.com/repos/' + REPO + '/releases/latest', { cache: 'no-store', headers: { Accept: 'application/vnd.github+json' } });
+      if (!r.ok) throw new Error(r.status);
+      const j = await r.json();
+      const m = /v?\d+\.\d+\.(\d+)/.exec(j.tag_name || '');
+      const code = m ? parseInt(m[1], 10) : 0;
+      const apk = (j.assets || []).find((a) => /\.apk$/i.test(a.name));
+      if (!apk) throw new Error('no apk');
+      latest = { code, name: (j.tag_name || '').replace(/^v/, ''), url: apk.browser_download_url, notes: j.body || '', size: apk.size };
+      if (code > VER.code) {
+        $('#ub-ver').textContent = 'نسخه ' + fa(latest.name) + ' — الان نسخه ' + fa(VER.name) + ' داری';
+        $('#update-banner').hidden = false;
+        if (manual) { st.textContent = ''; updateSheet(); }
+      } else {
+        $('#update-banner').hidden = true;
+        if (manual) st.textContent = 'برنامه به‌روز است ✓ (نسخه ' + fa(VER.name) + ')';
+      }
+    } catch (e) {
+      if (manual) st.textContent = 'اتصال به سرور بروزرسانی ممکن نشد. اینترنت را بررسی کن و دوباره بزن.';
+    }
+  }
+  function updateSheet() {
+    if (!latest) return;
+    openSheet(`<h3>بروزرسانی به نسخه ${fa(latest.name)}</h3>
+      <div class="sub">نسخه فعلی: ${fa(VER.name)} · حجم: ${fa((latest.size / 1048576).toFixed(1))} مگابایت</div>
+      ${latest.notes ? `<div class="changelog">${esc(latest.notes)}</div>` : ''}
+      <div class="sub">بعد از دانلود، فایل را باز کن و «بروزرسانی/نصب» را بزن. اطلاعاتت سر جایش می‌ماند.</div>
+      <button class="btn" id="u-go">دانلود و نصب</button>
+      <button class="btn ghost" id="u-later">بعداً</button>`, (b) => {
+      b.querySelector('#u-go').onclick = () => { closeSheet(); openUrl(latest.url); toast('دانلود شروع شد'); };
+      b.querySelector('#u-later').onclick = () => closeSheet();
+    });
+  }
+  $('#ub-go').onclick = updateSheet;
+  $('#btn-update').onclick = () => checkUpdate(true);
+  setTimeout(() => checkUpdate(false), 1200);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(false); });
 
   history.replaceState({ screen: 'screen-home' }, '');
   renderHome();

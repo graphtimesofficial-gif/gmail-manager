@@ -32,6 +32,11 @@
         <input id="search" type="search" placeholder="جستجو در جیمیل‌ها، اکانت‌ها، لینک‌ها…" autocomplete="off">
       </div>
     </header>
+    <div id="update-banner" class="update-banner" hidden>
+      <div class="ub-icon">⬆️</div>
+      <div class="ub-text"><b>نسخه جدید آماده است</b><span id="ub-ver"></span></div>
+      <button class="ub-btn" id="ub-go">بروزرسانی</button>
+    </div>
     <main id="gmail-list" class="list"></main>
     <button class="fab" id="fab-add-gmail" aria-label="افزودن جیمیل">
       <svg viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg>
@@ -88,11 +93,13 @@
       <p class="muted">بدون نیاز به ورود به جیمیل، ثبت کن هر جیمیل به چه ابزارهایی وصل است و با یک لمس لینکش را باز کن.</p>
       <div class="card about-card">
         <div class="row"><span>توسعه‌دهنده</span><b>محمد قاسمی</b></div>
-        <div class="row"><span>نسخه</span><b>1.0.0</b></div>
+        <div class="row"><span>نسخه</span><b id="app-ver">1.0.0</b></div>
         <div class="row"><span>ذخیره‌سازی</span><b>فقط روی همین گوشی</b></div>
       </div>
       <div class="about-btns">
-        <button class="btn" id="btn-export">پشتیبان‌گیری (خروجی JSON)</button>
+        <button class="btn" id="btn-update">بررسی بروزرسانی</button>
+        <div id="update-status" class="muted small"></div>
+        <button class="btn ghost" id="btn-export">پشتیبان‌گیری (خروجی JSON)</button>
         <button class="btn ghost" id="btn-import">بازیابی (ورود JSON)</button>
       </div>
       <p class="credit">ساخته شده توسط <b>محمد قاسمی</b></p>
@@ -108,6 +115,7 @@
 </div>
 
 <div id="toast" class="toast"></div>
+<script src="version.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
