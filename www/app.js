@@ -32,6 +32,32 @@
   }
   function save() { localStorage.setItem(KEY, JSON.stringify(data)); if (window.__gmSync) window.__gmSync.schedule(); }
   function touchCur() { const g = data.gmails.find((x) => x.id === current); if (g) g.updated = Date.now(); }
+  /* ---------- crypto (PBKDF2 + AES-GCM) ---------- */
+  const TE = new TextEncoder(), TD = new TextDecoder();
+  const b64 = (u) => { const a = new Uint8Array(u); let s2 = ''; for (let i = 0; i < a.length; i++) s2 += String.fromCharCode(a[i]); return btoa(s2); };
+  const ub64 = (x) => Uint8Array.from(atob(x), (ch) => ch.charCodeAt(0));
+  let KEYC = null, keyCheck = null;
+  async function deriveKey(pass, salt, iter) {
+    const base = await crypto.subtle.importKey('raw', TE.encode(pass), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: ub64(salt), iterations: iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  async function encWith(key, str) { const iv = crypto.getRandomValues(new Uint8Array(12)); const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, TE.encode(str)); return b64(iv) + ':' + b64(ct); }
+  async function decWith(key, str) { const [i, c] = String(str).split(':'); return TD.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: ub64(i) }, key, ub64(c))); }
+  const encS = (str) => (str ? encWith(KEYC, str) : Promise.resolve(''));
+  async function decS(str) { if (!str) return ''; try { return await decWith(KEYC, str); } catch (e) { return null; } }
+  function genPass(n) {
+    const sets = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnopqrstuvwxyz', '23456789', '!@#$%&*?-_+='];
+    const all = sets.join(''); const r = crypto.getRandomValues(new Uint32Array(n || 16));
+    let out = sets.map((st, i) => st[r[i] % st.length]).join('');
+    for (let i = 4; i < r.length; i++) out += all[r[i] % all.length];
+    return out.split('').sort(() => (crypto.getRandomValues(new Uint8Array(1))[0] & 1) - 0.5).join('');
+  }
+  const pwField = (id, val, ph) => `<div class="pw-wrap"><input id="${id}" type="password" class="ltr" placeholder="${ph || ''}" value="${esc(val || '')}" autocomplete="new-password"><button class="pw-eye" data-eye="${id}" type="button">👁</button><button class="pw-gen" data-gen="${id}" type="button">🎲 ساخت رمز</button></div>`;
+  document.addEventListener('click', (e) => {
+    const eye = e.target.closest('[data-eye]'); if (eye) { const i = document.getElementById(eye.dataset.eye); i.type = i.type === 'password' ? 'text' : 'password'; }
+    const gen = e.target.closest('[data-gen]'); if (gen) { const i = document.getElementById(gen.dataset.gen); i.value = genPass(16); i.type = 'text'; toast('رمز قوی ساخته شد'); }
+  });
+
   function saveOpen() { localStorage.setItem(OPEN_KEY, JSON.stringify([...openSet])); }
 
   function normUrl(u) {
@@ -130,6 +156,11 @@
     $('#detail-email').textContent = g.email;
     $('#detail-label').textContent = (g.label ? g.label + ' · ' : '') + fa(countDesc(g.children)) + ' اتصال';
     $('#detail-note').textContent = g.note || '';
+    $('#detail-cred').innerHTML = `<span class="cred-chip">📧 <span class="v">${esc(g.email)}</span><button data-copy-email="1">کپی</button></span>`
+      + (g.pw ? `<span class="cred-chip">🔑 <span class="v" id="pw-mask">••••••••</span><button data-pw="show">نمایش</button><button data-pw="copy">کپی</button></span>` : `<span class="cred-chip muted">🔑 رمز ثبت نشده <button data-pw="add">افزودن</button></span>`)
+      + (g.tfa ? `<span class="cred-chip">🛡️ تأیید دومرحله‌ای فعال</span>` : '')
+      + (g.recEmail ? `<span class="cred-chip">↩️ <span class="v">${esc(g.recEmail)}</span></span>` : '')
+      + (g.recPhone ? `<span class="cred-chip">📱 <span class="v">${esc(g.recPhone)}</span></span>` : '');
     const tree = $('#tree');
     if (!(g.children || []).length) {
       tree.innerHTML = `<div class="empty"><div class="ill"><svg viewBox="0 0 24 24"><path d="M6 3a3 3 0 011 5.83V11h6a2 2 0 002-2v-.17a3 3 0 112 0V9a4 4 0 01-4 4H7v2.17A3 3 0 116 15V8.83A3 3 0 016 3z"/></svg></div>
@@ -155,6 +186,7 @@
             ${n.url ? `<div class="nurl">${hl(n.url)}</div>` : ''}
             ${n.note ? `<div class="nnote">${hl(n.note)}</div>` : ''}
           </div>
+          ${n.pw || n.user ? '<span class="kbadge" title="اطلاعات ورود">🔑</span>' : ''}
           ${kids.length ? `<span class="ncount">${fa(countDesc(kids))}</span>` : ''}
           <button class="nmore" data-more="${n.id}" aria-label="گزینه‌ها"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
         </div>
@@ -181,6 +213,15 @@
     const g = gmail(); const walk = (ns) => ns.forEach((n) => { openSet.delete(n.id); walk(n.children || []); });
     walk(g.children || []); saveOpen(); renderDetail(); toast('همه شاخه‌ها بسته شد');
   };
+  $('#detail-cred').addEventListener('click', async (e) => {
+    const g = gmail(); if (!g) return;
+    if (e.target.closest('[data-copy-email]')) { copyText(g.email); return; }
+    const b = e.target.closest('[data-pw]'); if (!b) return;
+    if (b.dataset.pw === 'add') { gmailForm(g.id); return; }
+    const pw = await decS(g.pw); if (pw === null) { toast('این رمز با رمز ورود فعلی باز نمی‌شود'); return; }
+    if (b.dataset.pw === 'copy') copyText(pw);
+    else { const m = $('#pw-mask'); const showing = m.dataset.on === '1'; m.textContent = showing ? '••••••••' : pw; m.dataset.on = showing ? '' : '1'; b.textContent = showing ? 'نمایش' : 'پنهان'; }
+  });
   $('#fab-add-child').onclick = () => nodeForm(null, null);
   $('#btn-gmail-more').onclick = () => gmailMenu(current);
 
@@ -197,20 +238,30 @@
     if (sheetPushed) { sheetPushed = false; if (!fromPop) history.back(); }
   }
   $('#sheet-backdrop').onclick = () => closeSheet();
+  $('#sheet-close').onclick = () => closeSheet();
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#sheet').classList.contains('show')) closeSheet(); });
 
   function gmailForm(id) {
     const g = id ? data.gmails.find((x) => x.id === id) : null;
     openSheet(`<h3>${g ? 'ویرایش جیمیل' : 'افزودن جیمیل'}</h3><div class="sub">فقط آدرس را می‌نویسی؛ وارد جیمیل نمی‌شوی.</div>
       <div class="field"><label>آدرس جیمیل *</label><input id="f-email" class="ltr" type="email" inputmode="email" placeholder="name@gmail.com" value="${esc(g ? g.email : '')}"></div>
       <div class="field"><label>برچسب (اختیاری)</label><input id="f-label" placeholder="مثلاً کاری، شخصی" value="${esc(g ? g.label : '')}"></div>
+      <div class="sec-title">🔐 اطلاعات امنیتی (رمزنگاری‌شده)</div>
+      <div class="field"><label>رمز جیمیل</label>${pwField('f-pw', '', 'رمز این جیمیل')}</div>
+      <div class="field"><label>ایمیل بازیابی</label><input id="f-rec" class="ltr" inputmode="email" value="${esc(g ? g.recEmail : '')}"></div>
+      <div class="field"><label>شماره بازیابی</label><input id="f-phone" class="ltr" inputmode="tel" value="${esc(g ? g.recPhone : '')}"></div>
+      <label class="check"><input type="checkbox" id="f-tfa" ${g && g.tfa ? 'checked' : ''}> تأیید دومرحله‌ای (2FA) فعال است</label>
       <div class="field"><label>یادداشت (اختیاری)</label><textarea id="f-note">${esc(g ? g.note : '')}</textarea></div>
-      <button class="btn" id="f-save">${g ? 'ذخیره تغییرات' : 'ثبت جیمیل'}</button>`, (b) => {
-      b.querySelector('#f-save').onclick = () => {
+      <button class="btn" id="f-save">${g ? 'ذخیره تغییرات' : 'ثبت جیمیل'}</button>`, async (b) => {
+      if (g && g.pw) { const v = await decS(g.pw); if (v !== null) b.querySelector('#f-pw').value = v; }
+      b.querySelector('#f-save').onclick = async () => {
         const email = b.querySelector('#f-email').value.trim();
         if (!email) { toast('آدرس جیمیل را بنویس'); return; }
         const label = b.querySelector('#f-label').value.trim(), note = b.querySelector('#f-note').value.trim();
-        if (g) Object.assign(g, { email, label, note, updated: Date.now() });
-        else data.gmails.push({ id: uid(), email, label, note, children: [], created: Date.now(), updated: Date.now() });
+        const pw = await encS(b.querySelector('#f-pw').value);
+        const extra = { recEmail: b.querySelector('#f-rec').value.trim(), recPhone: b.querySelector('#f-phone').value.trim(), tfa: b.querySelector('#f-tfa').checked, pw };
+        if (g) Object.assign(g, { email, label, note, updated: Date.now() }, extra);
+        else data.gmails.push(Object.assign({ id: uid(), email, label, note, children: [], created: Date.now(), updated: Date.now() }, extra));
         save(); closeSheet(); renderHome(); if (g) renderDetail(); toast(g ? 'ذخیره شد' : 'جیمیل ثبت شد');
       };
       setTimeout(() => b.querySelector('#f-email').focus(), 250);
@@ -243,15 +294,20 @@
       <div class="field"><label>عنوان *</label><input id="f-title" placeholder="مثلاً اکانت هارک، ربات تلگرام" value="${esc(n ? n.title : '')}"></div>
       <div class="field"><label>لینک</label><input id="f-url" class="ltr" inputmode="url" placeholder="https://… یا @username" value="${esc(n ? n.url : '')}"></div>
       <div class="field"><label>نوع</label><div class="types">${TYPES.map((t) => `<span class="type${t.id === sel ? ' sel' : ''}" data-t="${t.id}">${t.icon} ${t.name}</span>`).join('')}</div></div>
+      <div class="sec-title">🔐 اطلاعات ورود (اختیاری)</div>
+      <div class="field"><label>نام کاربری / ایمیل ورود</label><input id="f-user" class="ltr" value="${esc(n ? n.user : '')}"></div>
+      <div class="field"><label>رمز</label>${pwField('f-pw', '', 'رمز این اکانت')}</div>
       <div class="field"><label>یادداشت (اختیاری)</label><textarea id="f-note">${esc(n ? n.note : '')}</textarea></div>
-      <button class="btn" id="f-save">${n ? 'ذخیره تغییرات' : 'افزودن'}</button>`, (b) => {
+      <button class="btn" id="f-save">${n ? 'ذخیره تغییرات' : 'افزودن'}</button>`, async (b) => {
+      if (n && n.pw) { const v = await decS(n.pw); if (v !== null) b.querySelector('#f-pw').value = v; }
       b.querySelector('.types').onclick = (e) => { const t = e.target.closest('[data-t]'); if (!t) return; sel = t.dataset.t; b.querySelectorAll('.type').forEach((x) => x.classList.toggle('sel', x === t)); };
-      b.querySelector('#f-save').onclick = () => {
+      b.querySelector('#f-save').onclick = async () => {
         const title = b.querySelector('#f-title').value.trim(); if (!title) { toast('عنوان را بنویس'); return; }
         const url = normUrl(b.querySelector('#f-url').value), note = b.querySelector('#f-note').value.trim();
-        if (n) Object.assign(n, { title, url, note, type: sel });
+        const user = b.querySelector('#f-user').value.trim(), pw = await encS(b.querySelector('#f-pw').value);
+        if (n) Object.assign(n, { title, url, note, type: sel, user, pw });
         else {
-          const item = { id: uid(), title, url, note, type: sel, children: [] };
+          const item = { id: uid(), title, url, note, type: sel, user, pw, children: [] };
           if (parent) { (parent.children = parent.children || []).push(item); openSet.add(parent.id); saveOpen(); }
           else (g.children = g.children || []).push(item);
         }
@@ -264,6 +320,8 @@
     const g = gmail(); const r = findNode(g.children, id); if (!r) return; const n = r.node;
     openSheet(`<h3>${esc(n.title)}</h3><div class="sub" style="direction:ltr;text-align:right">${esc(n.url || 'بدون لینک')}</div>
       ${n.url ? '<div class="menu-item" data-a="open"><span class="mi">↗️</span>باز کردن لینک</div><div class="menu-item" data-a="copy"><span class="mi">📋</span>کپی لینک</div>' : ''}
+      ${n.user ? '<div class="menu-item" data-a="cuser"><span class="mi">👤</span>کپی نام کاربری</div>' : ''}
+      ${n.pw ? '<div class="menu-item" data-a="cpw"><span class="mi">🔑</span>کپی رمز</div><div class="menu-item" data-a="spw"><span class="mi">👁</span>نمایش رمز</div>' : ''}
       <div class="menu-item" data-a="add"><span class="mi">➕</span>افزودن زیرشاخه</div>
       <div class="menu-item" data-a="edit"><span class="mi">✏️</span>ویرایش</div>
       <div class="menu-item" data-a="up"><span class="mi">⬆️</span>بالا بردن</div>
@@ -273,6 +331,14 @@
         const act = a.dataset.a;
         if (act === 'open') { closeSheet(); openUrl(n.url); }
         if (act === 'copy') { copyText(n.url); closeSheet(); }
+        if (act === 'cuser') { copyText(n.user); closeSheet(); }
+        if (act === 'cpw' || act === 'spw') {
+          decS(n.pw).then((pw) => {
+            if (pw === null) { toast('این رمز با رمز ورود فعلی باز نمی‌شود'); return; }
+            if (act === 'cpw') { copyText(pw); closeSheet(); }
+            else { $('#sheet-body').innerHTML = `<h3>رمز «${esc(n.title)}»</h3>${n.user ? `<div class="sub" style="direction:ltr;text-align:right">${esc(n.user)}</div>` : ''}<div class="pw-show">${esc(pw)}</div><button class="btn" id="pw-c">کپی رمز</button>`; $('#pw-c').onclick = () => { copyText(pw); closeSheet(); }; }
+          });
+        }
         if (act === 'add') { closeSheet(); setTimeout(() => nodeForm(null, id), 300); }
         if (act === 'edit') { closeSheet(); setTimeout(() => nodeForm(id, null), 300); }
         if (act === 'up') { const i = r.list.indexOf(n); if (i > 0) { r.list.splice(i, 1); r.list.splice(i - 1, 0, n); touchCur(); save(); renderDetail(); } closeSheet(); }
@@ -303,6 +369,7 @@
     <div class="menu-item" data-a="add"><span class="mi">➕</span>افزودن جیمیل</div>
     <div class="menu-item" data-a="export"><span class="mi">💾</span>پشتیبان‌گیری</div>
     <div class="menu-item" data-a="import"><span class="mi">📥</span>بازیابی از پشتیبان</div>
+    <div class="menu-item" data-a="security"><span class="mi">🔐</span>امنیت و رمز ورود</div>
     <div class="menu-item" data-a="sync"><span class="mi">☁️</span>اتصال گوشی و ویندوز (همگام‌سازی)</div>
     <div class="menu-item" data-a="update"><span class="mi">⬆️</span>بررسی بروزرسانی</div>
     <div class="menu-item" data-a="about"><span class="mi">ℹ️</span>درباره (توسعه‌دهنده: محمد قاسمی)</div>`, (b) => {
@@ -315,6 +382,7 @@
         if (a.dataset.a === 'import') importData();
         if (a.dataset.a === 'about') show('screen-about', true);
         if (a.dataset.a === 'sync') syncSheet();
+        if (a.dataset.a === 'security') securitySheet();
         if (a.dataset.a === 'update') { show('screen-about', true); checkUpdate(true); }
       }, 300);
     };
@@ -325,7 +393,7 @@
   $('#btn-import').onclick = importData;
 
   function exportData() {
-    const json = JSON.stringify({ app: 'gmail-manager', developer: 'محمد قاسمی', exported: new Date().toISOString(), ...data }, null, 2);
+    const json = JSON.stringify(Object.assign({ app: 'gmail-manager', developer: 'محمد قاسمی', exported: new Date().toISOString(), note: 'رمزها رمزنگاری شده‌اند و فقط با رمز ورود برنامه باز می‌شوند' }, data), null, 2);
     openSheet(`<h3>پشتیبان‌گیری</h3><div class="sub">این متن را کپی کن و جایی امن (مثلاً Saved Messages تلگرام) نگه دار.</div>
       <div class="field"><textarea id="x-json" class="ltr" style="min-height:200px;direction:ltr;font-size:12px" readonly>${esc(json)}</textarea></div>
       <button class="btn" id="x-copy">کپی متن پشتیبان</button>`, (b) => {
@@ -340,7 +408,7 @@
         try {
           const d = JSON.parse(b.querySelector('#i-json').value);
           if (!d || !Array.isArray(d.gmails)) throw 0;
-          const now = Date.now(); data = { gmails: d.gmails.map((g) => Object.assign({}, g, { updated: now })), deleted: {} }; save(); closeSheet(); renderHome(); toast('بازیابی شد');
+          const now = Date.now(); data = { gmails: d.gmails.map((g) => Object.assign({}, g, { updated: now })), deleted: {}, vault: d.vault ? Object.assign({}, d.vault, { changed: now }) : data.vault }; save(); if (d.vault && d.vault.check !== keyCheck) setTimeout(lock, 400); closeSheet(); renderHome(); toast('بازیابی شد');
         } catch (e) { toast('متن پشتیبان معتبر نیست'); }
       };
     });
@@ -430,7 +498,7 @@
     const f = g.files[FILE]; if (!f) return { gmails: [], deleted: {} };
     let txt = f.content;
     if (f.truncated) txt = await (await fetch(f.raw_url, { cache: 'no-store' })).text();
-    try { const d = JSON.parse(txt); return { gmails: d.gmails || [], deleted: d.deleted || {} }; } catch (e) { return { gmails: [], deleted: {} }; }
+    try { const d = JSON.parse(txt); return { gmails: d.gmails || [], deleted: d.deleted || {}, vault: d.vault }; } catch (e) { return { gmails: [], deleted: {} }; }
   }
   function merge(a, b) {
     const deleted = Object.assign({}, a.deleted || {});
@@ -445,9 +513,11 @@
     const gmails = order.map((id) => map.get(id)).filter((g) => !(deleted[g.id] && deleted[g.id] >= (g.updated || 0)));
     const cutoff = Date.now() - 180 * 864e5;
     Object.keys(deleted).forEach((k) => { if (deleted[k] < cutoff) delete deleted[k]; });
-    return { gmails, deleted };
+    let vault = a.vault || b.vault;
+    if (a.vault && b.vault) vault = (b.vault.changed || 0) > (a.vault.changed || 0) ? b.vault : a.vault;
+    return { gmails, deleted, vault };
   }
-  const snap = (d) => JSON.stringify({ gmails: d.gmails, deleted: d.deleted || {} });
+  const snap = (d) => JSON.stringify({ gmails: d.gmails, deleted: d.deleted || {}, vault: d.vault || null });
   async function syncNow(manual) {
     if (!token()) { refreshChip(); return; }
     if (syncing) { again = true; return; }
@@ -456,7 +526,7 @@
       let g = await findGist();
       const remote = g ? await readGist(g) : { gmails: [], deleted: {} };
       const merged = merge(data, remote);
-      const body = JSON.stringify({ app: 'gmail-manager', developer: 'محمد قاسمی', synced: new Date().toISOString(), gmails: merged.gmails, deleted: merged.deleted }, null, 1);
+      const body = JSON.stringify({ app: 'gmail-manager', developer: 'محمد قاسمی', synced: new Date().toISOString(), gmails: merged.gmails, deleted: merged.deleted, vault: merged.vault }, null, 1);
       if (!g) {
         g = await gh('/gists', { method: 'POST', body: JSON.stringify({ description: 'Gmail Manager data (محمد قاسمی)', public: false, files: { [FILE]: { content: body } } }) });
         localStorage.setItem(GIST_KEY, g.id);
@@ -466,6 +536,7 @@
       const changedLocal = snap(merged) !== snap(data);
       data = merged; localStorage.setItem(KEY, JSON.stringify(data));
       if (changedLocal) { renderHome(); if (current && $('#screen-detail').classList.contains('active')) renderDetail(); }
+      vaultChanged();
       lastOk = Date.now(); setChip('ok', 'همگام ✓');
       if (manual) toast('همگام شد ✓');
     } catch (e) {
@@ -511,6 +582,107 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow(false); });
   setInterval(() => { if (!document.hidden) syncNow(false); }, 45000);
 
+
+  /* ---------- app lock / master password ---------- */
+  const AL_KEY = 'gm_autolock';
+  let lockMode = 'unlock', pendingReset = false, hiddenAt = 0;
+  const autolockMs = () => { const v = localStorage.getItem(AL_KEY); return v === null ? 60000 : parseInt(v, 10); };
+  function lock() {
+    KEYC = null; keyCheck = null; closeSheet();
+    lockMode = data.vault ? 'unlock' : 'setup';
+    const L = $('#lock'); L.classList.add('show');
+    $('#lock-pw').value = ''; $('#lock-pw2').value = ''; $('#lock-err').textContent = '';
+    $('#lock-pw2-wrap').hidden = lockMode !== 'setup';
+    $('#lock-sub').textContent = lockMode === 'setup' ? (pendingReset ? 'رمز ورود جدید تعریف کن (رمزهای ذخیره‌شده قبلی پاک می‌شوند)' : 'یک رمز ورود برای برنامه تعریف کن. رمز جیمیل‌ها با همین رمز قفل می‌شوند.') : 'رمز ورود را وارد کن';
+    $('#lock-go').textContent = lockMode === 'setup' ? 'تعریف رمز و ورود' : 'ورود';
+    $('#lock-sync').hidden = lockMode !== 'setup' || pendingReset;
+    $('#lock-forgot').hidden = lockMode !== 'unlock';
+    $('#lock-pw').autocomplete = lockMode === 'setup' ? 'new-password' : 'current-password';
+    setTimeout(() => $('#lock-pw').focus(), 100);
+  }
+  function unlocked() { $('#lock').classList.remove('show'); renderHome(); renderDetail(); }
+  async function makeVault(pass) {
+    const salt = b64(crypto.getRandomValues(new Uint8Array(16))), iter = 210000;
+    const key = await deriveKey(pass, salt, iter);
+    return { key, vault: { salt, iter, check: await encWith(key, 'gm-ok'), changed: Date.now() } };
+  }
+  async function walkSecrets(fn) {
+    for (const g of data.gmails) {
+      g.pw = await fn(g.pw);
+      const rec = async (ns) => { for (const n of ns || []) { n.pw = await fn(n.pw); await rec(n.children); } };
+      await rec(g.children); g.updated = Date.now();
+    }
+  }
+  $('#lock-go').onclick = async () => {
+    const p1 = $('#lock-pw').value, err = $('#lock-err'); err.textContent = '';
+    if (lockMode === 'setup') {
+      const p2 = $('#lock-pw2').value;
+      if (p1.length < 4) { err.textContent = 'رمز حداقل ۴ کاراکتر باشد'; return; }
+      if (p1 !== p2) { err.textContent = 'رمز و تکرارش یکی نیستند'; return; }
+      $('#lock-go').disabled = true;
+      const { key, vault } = await makeVault(p1);
+      if (pendingReset) { await walkSecrets(async () => ''); pendingReset = false; }
+      data.vault = vault; KEYC = key; keyCheck = vault.check; save();
+      $('#lock-go').disabled = false; unlocked(); toast('رمز ورود تعریف شد');
+    } else {
+      $('#lock-go').disabled = true;
+      try {
+        const v = data.vault; const key = await deriveKey(p1, v.salt, v.iter);
+        if ((await decWith(key, v.check)) !== 'gm-ok') throw 0;
+        KEYC = key; keyCheck = v.check; unlocked();
+      } catch (e) { err.textContent = 'رمز اشتباه است'; $('#lock-pw').select(); }
+      $('#lock-go').disabled = false;
+    }
+  };
+  ['#lock-pw', '#lock-pw2'].forEach((sel) => $(sel).addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#lock-go').click(); }));
+  $('#lock-sync').onclick = () => syncSheet();
+  $('#lock-forgot').onclick = () => {
+    openSheet(`<h3>فراموشی رمز ورود</h3><div class="sub">رمز ورود قابل بازیابی نیست. اگر ادامه بدهی، همه <b>رمزهای ذخیره‌شده</b> پاک می‌شوند ولی جیمیل‌ها، اکانت‌ها و لینک‌ها می‌مانند و یک رمز ورود جدید تعریف می‌کنی.</div>
+      <button class="btn danger" id="fg-ok">پاک کردن رمزها و تعریف رمز جدید</button><button class="btn ghost" id="fg-no">انصراف</button>`, (b) => {
+      b.querySelector('#fg-no').onclick = () => closeSheet();
+      b.querySelector('#fg-ok').onclick = () => { pendingReset = true; closeSheet(); data.vault = null; lock(); };
+    });
+  };
+  function vaultChanged() {
+    if (pendingReset) return;
+    if (!data.vault && !KEYC) return;
+    if (KEYC && data.vault && data.vault.check === keyCheck) return;
+    if (!KEYC && $('#lock').classList.contains('show')) { if ((data.vault ? 'unlock' : 'setup') !== lockMode) lock(); return; }
+    lock(); toast('رمز ورود روی دستگاه دیگری عوض شده؛ با رمز جدید وارد شو');
+  }
+  function securitySheet() {
+    const al = autolockMs();
+    const opts = [[0, 'فوری'], [60000, '۱ دقیقه'], [300000, '۵ دقیقه'], [900000, '۱۵ دقیقه'], [-1, 'هرگز']];
+    openSheet(`<h3>امنیت و رمز ورود</h3><div class="sub">رمز جیمیل‌ها و اکانت‌ها با رمز ورود تو رمزنگاری (AES-256) می‌شوند؛ حتی در همگام‌سازی هم کسی بدون این رمز نمی‌تواند آن‌ها را بخواند.</div>
+      <div class="sec-title">⏱ قفل خودکار بعد از خروج از برنامه</div>
+      <div class="seg" id="al-seg">${opts.map(([v, t]) => `<span data-v="${v}" class="${v === al ? 'sel' : ''}">${t}</span>`).join('')}</div>
+      <div class="sec-title">🔁 تغییر رمز ورود</div>
+      <div class="field"><label>رمز فعلی</label><div class="pw-wrap"><input id="cp-old" type="password" class="ltr"><button class="pw-eye" data-eye="cp-old" type="button">👁</button></div></div>
+      <div class="field"><label>رمز جدید</label><div class="pw-wrap"><input id="cp-new" type="password" class="ltr" autocomplete="new-password"><button class="pw-eye" data-eye="cp-new" type="button">👁</button></div></div>
+      <div class="field"><label>تکرار رمز جدید</label><div class="pw-wrap"><input id="cp-new2" type="password" class="ltr" autocomplete="new-password"><button class="pw-eye" data-eye="cp-new2" type="button">👁</button></div></div>
+      <button class="btn" id="cp-go">تغییر رمز</button>
+      <button class="btn ghost" id="lk-now">🔒 قفل کردن الان</button>`, (b) => {
+      b.querySelector('#al-seg').onclick = (e) => { const t = e.target.closest('[data-v]'); if (!t) return; localStorage.setItem(AL_KEY, t.dataset.v); b.querySelectorAll('#al-seg span').forEach((x) => x.classList.toggle('sel', x === t)); toast('ذخیره شد'); };
+      b.querySelector('#lk-now').onclick = () => lock();
+      b.querySelector('#cp-go').onclick = async () => {
+        const o = b.querySelector('#cp-old').value, n1 = b.querySelector('#cp-new').value, n2 = b.querySelector('#cp-new2').value;
+        try { const v = data.vault; const k = await deriveKey(o, v.salt, v.iter); if ((await decWith(k, v.check)) !== 'gm-ok') throw 0; } catch (e) { toast('رمز فعلی اشتباه است'); return; }
+        if (n1.length < 4) { toast('رمز جدید حداقل ۴ کاراکتر'); return; }
+        if (n1 !== n2) { toast('رمز جدید و تکرارش یکی نیستند'); return; }
+        b.querySelector('#cp-go').disabled = true;
+        const oldKey = KEYC; const { key, vault } = await makeVault(n1);
+        await walkSecrets(async (x) => { if (!x) return x; try { return await encWith(key, await decWith(oldKey, x)); } catch (e) { return x; } });
+        data.vault = vault; KEYC = key; keyCheck = vault.check; save(); closeSheet(); renderDetail(); toast('رمز ورود عوض شد ✓');
+      };
+    });
+  }
+  $('#btn-lock').onclick = () => lock();
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    const ms = autolockMs();
+    if (KEYC && ms >= 0 && hiddenAt && Date.now() - hiddenAt >= ms) lock();
+  });
+
   function deskInit() {
     if (isDesk() && !gmail() && data.gmails.length) current = data.gmails[0].id;
     renderDetail(); renderHome();
@@ -519,5 +691,6 @@
   window.addEventListener('resize', () => { const d = isDesk(); if (d !== lastDesk) { lastDesk = d; if (d) deskInit(); else { show(current ? 'screen-detail' : 'screen-home', false); renderHome(); } } });
   history.replaceState({ screen: 'screen-home' }, '');
   deskInit();
+  lock();
   renderHome();
 })();
