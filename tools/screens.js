@@ -29,7 +29,7 @@ const path = require('path');
   await pg.click('[data-a=add]'); await w();
   await pg.fill('#f-title', 'کانال گزارش‌ها'); await pg.fill('#f-url', 't.me/mychannel'); await pg.click('.type[data-t=channel]'); await pg.click('#f-save'); await w();
   await pg.screenshot({ path: 'shots/5-tree.png' });
-  await pg.goBack(); await w(); await pg.goBack(); await w();
+  await pg.goBack(); await w();
   await pg.screenshot({ path: 'shots/6-back-home.png' });
   await pg.fill('#search', 'ربات'); await w();
   await pg.screenshot({ path: 'shots/7-search.png' });
