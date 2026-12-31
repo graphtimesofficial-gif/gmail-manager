@@ -1,0 +1,7 @@
+{
+  "appId": "com.mohammadghasemi.gmailmanager",
+  "appName": "مدیریت جیمیل‌ها",
+  "webDir": "www",
+  "backgroundColor": "#0B0B0C",
+  "android": { "backgroundColor": "#0B0B0C" }
+}

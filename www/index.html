@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0B0B0C">
+<meta name="author" content="محمد قاسمی">
+<title>مدیریت جیمیل‌ها</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <!-- HOME -->
+  <section id="screen-home" class="screen active">
+    <header class="top">
+      <div class="top-row">
+        <div>
+          <div class="hello">سلام 👋</div>
+          <h1>جیمیل‌های من</h1>
+        </div>
+        <button class="icon-btn" id="btn-menu" aria-label="منو">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+        </button>
+      </div>
+      <div class="stats">
+        <div class="stat"><b id="stat-gmails">0</b><span>جیمیل</span></div>
+        <div class="stat"><b id="stat-items">0</b><span>اتصال</span></div>
+        <div class="stat"><b id="stat-links">0</b><span>لینک</span></div>
+      </div>
+      <div class="search">
+        <svg viewBox="0 0 24 24"><path d="M10 2a8 8 0 016.32 12.9l4.39 4.4-1.41 1.41-4.4-4.39A8 8 0 1110 2zm0 2a6 6 0 100 12 6 6 0 000-12z"/></svg>
+        <input id="search" type="search" placeholder="جستجو در جیمیل‌ها، اکانت‌ها، لینک‌ها…" autocomplete="off">
+      </div>
+    </header>
+    <main id="gmail-list" class="list"></main>
+    <button class="fab" id="fab-add-gmail" aria-label="افزودن جیمیل">
+      <svg viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg>
+    </button>
+  </section>
+
+  <!-- DETAIL -->
+  <section id="screen-detail" class="screen">
+    <header class="top detail-top">
+      <div class="top-row">
+        <button class="icon-btn" id="btn-back" aria-label="بازگشت">
+          <svg viewBox="0 0 24 24"><path d="M8.6 5.4L10 4l8 8-8 8-1.4-1.4L15.2 12z"/></svg>
+        </button>
+        <div class="detail-title">
+          <div class="tile big" id="detail-tile">G</div>
+          <div class="dt-text">
+            <h2 id="detail-email"></h2>
+            <div class="muted" id="detail-label"></div>
+          </div>
+        </div>
+        <button class="icon-btn" id="btn-gmail-more" aria-label="بیشتر">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+        </button>
+      </div>
+      <div class="detail-actions">
+        <button class="chip-btn primary" id="btn-open-gmail">باز کردن جیمیل</button>
+        <button class="chip-btn" id="btn-expand-all">باز کردن همه</button>
+        <button class="chip-btn" id="btn-collapse-all">بستن همه</button>
+      </div>
+      <div class="muted small" id="detail-note"></div>
+    </header>
+    <main id="tree" class="tree"></main>
+    <button class="fab" id="fab-add-child" aria-label="افزودن زیرشاخه">
+      <svg viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg>
+    </button>
+  </section>
+
+  <!-- ABOUT -->
+  <section id="screen-about" class="screen">
+    <header class="top">
+      <div class="top-row">
+        <button class="icon-btn" id="btn-about-back" aria-label="بازگشت">
+          <svg viewBox="0 0 24 24"><path d="M8.6 5.4L10 4l8 8-8 8-1.4-1.4L15.2 12z"/></svg>
+        </button>
+        <h2>درباره</h2>
+        <span style="width:44px"></span>
+      </div>
+    </header>
+    <main class="about">
+      <div class="logo">
+        <svg viewBox="0 0 64 64"><rect x="4" y="12" width="56" height="40" rx="10" fill="#FF6A00"/><path d="M10 18l22 16 22-16" stroke="#0B0B0C" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <h1>مدیریت جیمیل‌ها</h1>
+      <p class="muted">بدون نیاز به ورود به جیمیل، ثبت کن هر جیمیل به چه ابزارهایی وصل است و با یک لمس لینکش را باز کن.</p>
+      <div class="card about-card">
+        <div class="row"><span>توسعه‌دهنده</span><b>محمد قاسمی</b></div>
+        <div class="row"><span>نسخه</span><b>1.0.0</b></div>
+        <div class="row"><span>ذخیره‌سازی</span><b>فقط روی همین گوشی</b></div>
+      </div>
+      <div class="about-btns">
+        <button class="btn" id="btn-export">پشتیبان‌گیری (خروجی JSON)</button>
+        <button class="btn ghost" id="btn-import">بازیابی (ورود JSON)</button>
+      </div>
+      <p class="credit">ساخته شده توسط <b>محمد قاسمی</b></p>
+    </main>
+  </section>
+</div>
+
+<!-- SHEET -->
+<div id="sheet-backdrop" class="backdrop"></div>
+<div id="sheet" class="sheet" role="dialog" aria-modal="true">
+  <div class="grabber"></div>
+  <div id="sheet-body"></div>
+</div>
+
+<div id="toast" class="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>

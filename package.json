@@ -1,0 +1,13 @@
+{
+  "name": "gmail-manager",
+  "version": "1.0.0",
+  "description": "مدیریت جیمیل‌ها و ابزارهای متصل — توسعه‌دهنده: محمد قاسمی",
+  "author": "محمد قاسمی",
+  "license": "MIT",
+  "private": true,
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/cli": "^6.2.0",
+    "@capacitor/core": "^6.2.0"
+  }
+}
