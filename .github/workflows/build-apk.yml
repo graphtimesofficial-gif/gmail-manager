@@ -73,6 +73,9 @@ jobs:
           ./gradlew assembleDebug --no-daemon
           cp app/build/outputs/apk/debug/app-debug.apk ../GmailManager-MohammadGhasemi.apk
 
+      - name: Build web (Windows) version
+        run: python3 tools/build_web.py
+
       - uses: actions/upload-artifact@v4
         with:
           name: GmailManager-APK
@@ -87,7 +90,9 @@ jobs:
             ${{ github.event.head_commit.message }}
 
             توسعه‌دهنده: محمد قاسمی
-          files: GmailManager-MohammadGhasemi.apk
+          files: |
+            GmailManager-MohammadGhasemi.apk
+            dist/GmailManager-Web.html
 
   preview:
     runs-on: ubuntu-latest

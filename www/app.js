@@ -349,7 +349,8 @@
       const j = await r.json();
       const m = /v?\d+\.\d+\.(\d+)/.exec(j.tag_name || '');
       const code = m ? parseInt(m[1], 10) : 0;
-      const apk = (j.assets || []).find((a) => /\.apk$/i.test(a.name));
+      const isWeb = window.APP_PLATFORM === 'web';
+      const apk = (j.assets || []).find((a) => (isWeb ? /\.html$/i : /\.apk$/i).test(a.name));
       if (!apk) throw new Error('no apk');
       latest = { code, name: (j.tag_name || '').replace(/^v/, ''), url: apk.browser_download_url, notes: j.body || '', size: apk.size };
       if (code > VER.code) {
@@ -369,7 +370,7 @@
     openSheet(`<h3>بروزرسانی به نسخه ${fa(latest.name)}</h3>
       <div class="sub">نسخه فعلی: ${fa(VER.name)} · حجم: ${fa((latest.size / 1048576).toFixed(1))} مگابایت</div>
       ${latest.notes ? `<div class="changelog">${esc(latest.notes)}</div>` : ''}
-      <div class="sub">بعد از دانلود، فایل را باز کن و «بروزرسانی/نصب» را بزن. اطلاعاتت سر جایش می‌ماند.</div>
+      <div class="sub">${window.APP_PLATFORM === 'web' ? 'فایل جدید را دانلود کن و جایگزین فایل قبلی کن (همان اسم و همان پوشه) تا اطلاعاتت بماند.' : 'بعد از دانلود، فایل را باز کن و «بروزرسانی/نصب» را بزن. اطلاعاتت سر جایش می‌ماند.'}</div>
       <button class="btn" id="u-go">دانلود و نصب</button>
       <button class="btn ghost" id="u-later">بعداً</button>`, (b) => {
       b.querySelector('#u-go').onclick = () => { closeSheet(); openUrl(latest.url); toast('دانلود شروع شد'); };

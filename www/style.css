@@ -16,9 +16,9 @@ svg{width:22px;height:22px;fill:currentColor}
 .small{font-size:13px}
 
 .screen{position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden;transform:translateX(-100%);opacity:0;transition:transform .28s ease,opacity .28s ease;pointer-events:none}
-.screen.active{transform:none;opacity:1;pointer-events:auto}
+.screen.active{transform:translateX(0);opacity:1;pointer-events:auto}
 #screen-home{transform:translateX(30%)}
-#screen-home.active{transform:none}
+#screen-home.active{transform:translateX(0)}
 
 .top{padding:calc(env(safe-area-inset-top) + 18px) 18px 12px;background:linear-gradient(180deg,#141416 0%,var(--bg) 100%)}
 .top-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -144,3 +144,11 @@ mark{background:var(--orange);color:#0B0B0C;border-radius:4px;padding:0 2px}
 .ub-btn{border:0;background:#0B0B0C;color:#FF8A3D;font-weight:700;border-radius:12px;padding:10px 14px;cursor:pointer}
 .changelog{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:13px;color:var(--muted);white-space:pre-wrap;max-height:200px;overflow:auto;margin-bottom:10px}
 #update-status:empty{display:none}
+
+/* desktop / Windows: center the app like a phone-width column */
+@media (min-width:700px){
+  body{background:#050506}
+  .screen,.sheet{max-width:520px;margin:0 auto}
+  .screen{border-left:1px solid var(--line);border-right:1px solid var(--line);background:var(--bg)}
+  .fab{position:absolute}
+}
