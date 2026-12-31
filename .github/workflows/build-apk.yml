@@ -86,3 +86,10 @@ jobs:
         with:
           name: screenshots
           path: shots/
+      - name: Publish screenshots
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: screenshots
+          name: Screenshots
+          prerelease: true
+          files: shots/*.png
