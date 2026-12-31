@@ -27,10 +27,11 @@
   let query = '';
 
   function load() {
-    try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && Array.isArray(d.gmails)) return d; } catch (e) {}
-    return { gmails: [] };
+    try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && Array.isArray(d.gmails)) { d.deleted = d.deleted || {}; return d; } } catch (e) {}
+    return { gmails: [], deleted: {} };
   }
-  function save() { localStorage.setItem(KEY, JSON.stringify(data)); }
+  function save() { localStorage.setItem(KEY, JSON.stringify(data)); if (window.__gmSync) window.__gmSync.schedule(); }
+  function touchCur() { const g = data.gmails.find((x) => x.id === current); if (g) g.updated = Date.now(); }
   function saveOpen() { localStorage.setItem(OPEN_KEY, JSON.stringify([...openSet])); }
 
   function normUrl(u) {
@@ -199,8 +200,8 @@
         const email = b.querySelector('#f-email').value.trim();
         if (!email) { toast('آدرس جیمیل را بنویس'); return; }
         const label = b.querySelector('#f-label').value.trim(), note = b.querySelector('#f-note').value.trim();
-        if (g) Object.assign(g, { email, label, note });
-        else data.gmails.push({ id: uid(), email, label, note, children: [], created: Date.now() });
+        if (g) Object.assign(g, { email, label, note, updated: Date.now() });
+        else data.gmails.push({ id: uid(), email, label, note, children: [], created: Date.now(), updated: Date.now() });
         save(); closeSheet(); renderHome(); if (g) renderDetail(); toast(g ? 'ذخیره شد' : 'جیمیل ثبت شد');
       };
       setTimeout(() => b.querySelector('#f-email').focus(), 250);
@@ -218,7 +219,7 @@
         if (a.dataset.a === 'del') {
           const g = data.gmails.find((x) => x.id === id); const c = countDesc(g.children);
           confirmBox('حذف جیمیل؟', `${g.email}${c ? ' و ' + fa(c) + ' زیرشاخه آن' : ''} حذف می‌شود.`, () => {
-            data.gmails = data.gmails.filter((x) => x.id !== id); save(); renderHome(); setTimeout(() => history.back(), 300); toast('حذف شد');
+            data.gmails = data.gmails.filter((x) => x.id !== id); (data.deleted = data.deleted || {})[id] = Date.now(); save(); renderHome(); setTimeout(() => history.back(), 300); toast('حذف شد');
           });
         }
       };
@@ -245,7 +246,7 @@
           if (parent) { (parent.children = parent.children || []).push(item); openSet.add(parent.id); saveOpen(); }
           else (g.children = g.children || []).push(item);
         }
-        save(); closeSheet(); renderDetail(); toast(n ? 'ذخیره شد' : 'اضافه شد');
+        touchCur(); save(); closeSheet(); renderDetail(); toast(n ? 'ذخیره شد' : 'اضافه شد');
       };
       setTimeout(() => b.querySelector('#f-title').focus(), 250);
     });
@@ -265,11 +266,11 @@
         if (act === 'copy') { copyText(n.url); closeSheet(); }
         if (act === 'add') { closeSheet(); setTimeout(() => nodeForm(null, id), 300); }
         if (act === 'edit') { closeSheet(); setTimeout(() => nodeForm(id, null), 300); }
-        if (act === 'up') { const i = r.list.indexOf(n); if (i > 0) { r.list.splice(i, 1); r.list.splice(i - 1, 0, n); save(); renderDetail(); } closeSheet(); }
+        if (act === 'up') { const i = r.list.indexOf(n); if (i > 0) { r.list.splice(i, 1); r.list.splice(i - 1, 0, n); touchCur(); save(); renderDetail(); } closeSheet(); }
         if (act === 'del') {
           const c = countDesc(n.children);
           confirmBox('حذف شود؟', `«${n.title}»${c ? ' و ' + fa(c) + ' زیرشاخه آن' : ''} حذف می‌شود.`, () => {
-            r.list.splice(r.list.indexOf(n), 1); save(); renderDetail(); toast('حذف شد');
+            r.list.splice(r.list.indexOf(n), 1); touchCur(); save(); renderDetail(); toast('حذف شد');
           });
         }
       };
@@ -293,6 +294,7 @@
     <div class="menu-item" data-a="add"><span class="mi">➕</span>افزودن جیمیل</div>
     <div class="menu-item" data-a="export"><span class="mi">💾</span>پشتیبان‌گیری</div>
     <div class="menu-item" data-a="import"><span class="mi">📥</span>بازیابی از پشتیبان</div>
+    <div class="menu-item" data-a="sync"><span class="mi">☁️</span>اتصال گوشی و ویندوز (همگام‌سازی)</div>
     <div class="menu-item" data-a="update"><span class="mi">⬆️</span>بررسی بروزرسانی</div>
     <div class="menu-item" data-a="about"><span class="mi">ℹ️</span>درباره (توسعه‌دهنده: محمد قاسمی)</div>`, (b) => {
     b.onclick = (e) => {
@@ -303,6 +305,7 @@
         if (a.dataset.a === 'export') exportData();
         if (a.dataset.a === 'import') importData();
         if (a.dataset.a === 'about') show('screen-about', true);
+        if (a.dataset.a === 'sync') syncSheet();
         if (a.dataset.a === 'update') { show('screen-about', true); checkUpdate(true); }
       }, 300);
     };
@@ -328,7 +331,7 @@
         try {
           const d = JSON.parse(b.querySelector('#i-json').value);
           if (!d || !Array.isArray(d.gmails)) throw 0;
-          data = { gmails: d.gmails }; save(); closeSheet(); renderHome(); toast('بازیابی شد');
+          const now = Date.now(); data = { gmails: d.gmails.map((g) => Object.assign({}, g, { updated: now })), deleted: {} }; save(); closeSheet(); renderHome(); toast('بازیابی شد');
         } catch (e) { toast('متن پشتیبان معتبر نیست'); }
       };
     });
@@ -381,6 +384,123 @@
   $('#btn-update').onclick = () => checkUpdate(true);
   setTimeout(() => checkUpdate(false), 1200);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(false); });
+
+
+  /* ---------- cloud sync (secret GitHub Gist) ---------- */
+  const TOK_KEY = 'gm_sync_token', GIST_KEY = 'gm_sync_gist', FILE = 'gmail-manager-data.json';
+  const GH = 'https://api.github.com';
+  let syncing = false, again = false, timer = null, lastOk = 0;
+  const token = () => localStorage.getItem(TOK_KEY) || '';
+  function setChip(state, text) {
+    const c = $('#sync-chip'); if (!c) return;
+    c.className = 'sync-chip ' + state; c.querySelector('span').textContent = text;
+  }
+  function refreshChip() {
+    if (!token()) setChip('off', 'اتصال به گوشی/ویندوز');
+    else if (lastOk) setChip('ok', 'همگام ✓');
+  }
+  async function gh(path, opt) {
+    opt = opt || {};
+    const r = await fetch(GH + path, Object.assign({}, opt, { cache: 'no-store', headers: Object.assign({ Authorization: 'token ' + token(), Accept: 'application/vnd.github+json' }, opt.body ? { 'Content-Type': 'application/json' } : {}) }));
+    if (r.status === 401) throw new Error('auth');
+    if (!r.ok) throw new Error('http ' + r.status);
+    return r.json();
+  }
+  async function findGist() {
+    let id = localStorage.getItem(GIST_KEY);
+    if (id) { try { return await gh('/gists/' + id); } catch (e) { if (e.message === 'auth') throw e; } }
+    for (let page = 1; page <= 5; page++) {
+      const list = await gh('/gists?per_page=100&page=' + page);
+      const hit = list.find((g) => g.files && g.files[FILE]);
+      if (hit) { localStorage.setItem(GIST_KEY, hit.id); return gh('/gists/' + hit.id); }
+      if (list.length < 100) break;
+    }
+    return null;
+  }
+  async function readGist(g) {
+    const f = g.files[FILE]; if (!f) return { gmails: [], deleted: {} };
+    let txt = f.content;
+    if (f.truncated) txt = await (await fetch(f.raw_url, { cache: 'no-store' })).text();
+    try { const d = JSON.parse(txt); return { gmails: d.gmails || [], deleted: d.deleted || {} }; } catch (e) { return { gmails: [], deleted: {} }; }
+  }
+  function merge(a, b) {
+    const deleted = Object.assign({}, a.deleted || {});
+    Object.entries(b.deleted || {}).forEach(([k, v]) => { if (!deleted[k] || v > deleted[k]) deleted[k] = v; });
+    const map = new Map();
+    [...(a.gmails || []), ...(b.gmails || [])].forEach((g) => {
+      const cur = map.get(g.id);
+      if (!cur || (g.updated || 0) > (cur.updated || 0)) map.set(g.id, g);
+    });
+    const order = [];
+    [...(a.gmails || []), ...(b.gmails || [])].forEach((g) => { if (!order.includes(g.id)) order.push(g.id); });
+    const gmails = order.map((id) => map.get(id)).filter((g) => !(deleted[g.id] && deleted[g.id] >= (g.updated || 0)));
+    const cutoff = Date.now() - 180 * 864e5;
+    Object.keys(deleted).forEach((k) => { if (deleted[k] < cutoff) delete deleted[k]; });
+    return { gmails, deleted };
+  }
+  const snap = (d) => JSON.stringify({ gmails: d.gmails, deleted: d.deleted || {} });
+  async function syncNow(manual) {
+    if (!token()) { refreshChip(); return; }
+    if (syncing) { again = true; return; }
+    syncing = true; setChip('busy', 'در حال همگام‌سازی…');
+    try {
+      let g = await findGist();
+      const remote = g ? await readGist(g) : { gmails: [], deleted: {} };
+      const merged = merge(data, remote);
+      const body = JSON.stringify({ app: 'gmail-manager', developer: 'محمد قاسمی', synced: new Date().toISOString(), gmails: merged.gmails, deleted: merged.deleted }, null, 1);
+      if (!g) {
+        g = await gh('/gists', { method: 'POST', body: JSON.stringify({ description: 'Gmail Manager data (محمد قاسمی)', public: false, files: { [FILE]: { content: body } } }) });
+        localStorage.setItem(GIST_KEY, g.id);
+      } else if (snap(merged) !== snap(remote)) {
+        await gh('/gists/' + g.id, { method: 'PATCH', body: JSON.stringify({ files: { [FILE]: { content: body } } }) });
+      }
+      const changedLocal = snap(merged) !== snap(data);
+      data = merged; localStorage.setItem(KEY, JSON.stringify(data));
+      if (changedLocal) { renderHome(); if (current && $('#screen-detail').classList.contains('active')) renderDetail(); }
+      lastOk = Date.now(); setChip('ok', 'همگام ✓');
+      if (manual) toast('همگام شد ✓');
+    } catch (e) {
+      if (e.message === 'auth') { setChip('err', 'توکن نامعتبر'); if (manual) toast('توکن نامعتبر است'); }
+      else { setChip('err', 'آفلاین — بعداً همگام می‌شود'); if (manual) toast('اتصال برقرار نشد'); }
+    } finally {
+      syncing = false;
+      if (again) { again = false; setTimeout(() => syncNow(false), 300); }
+    }
+  }
+  window.__gmSync = { schedule() { if (!token()) return; clearTimeout(timer); timer = setTimeout(() => syncNow(false), 1200); } };
+  function syncSheet() {
+    const has = !!token();
+    openSheet(`<h3>اتصال گوشی و ویندوز</h3>
+      <div class="sub">اطلاعات در یک Gist خصوصی در گیت‌هاب خودت ذخیره می‌شود و همه دستگاه‌هایی که همین توکن را دارند خودکار همگام می‌شوند.</div>
+      ${has ? `<div class="card about-card" style="margin:0 0 12px"><div class="row"><span>وضعیت</span><b>${lastOk ? 'متصل ✓' : 'متصل'}</b></div><div class="row"><span>توکن</span><b style="direction:ltr">••••${esc(token().slice(-4))}</b></div></div>
+        <button class="btn" id="s-now">همگام‌سازی الان</button>
+        <button class="btn danger" id="s-off">قطع اتصال این دستگاه</button>`
+      : `<ol class="steps">
+          <li>دکمه زیر را بزن تا صفحه ساخت توکن گیت‌هاب باز شود.</li>
+          <li>Expiration را روی <b>No expiration</b> بگذار؛ فقط تیک <b>gist</b> زده باشد.</li>
+          <li>Generate token را بزن، توکن (شروعش ghp_) را کپی کن و اینجا بچسبان.</li>
+          <li>روی دستگاه دیگر هم همین توکن را وارد کن.</li></ol>
+        <button class="btn ghost" id="s-make">ساخت توکن در گیت‌هاب ↗</button>
+        <div class="field" style="margin-top:12px"><label>توکن گیت‌هاب</label><input id="s-tok" class="ltr" placeholder="ghp_…" autocomplete="off"></div>
+        <button class="btn" id="s-save">اتصال و همگام‌سازی</button>`}`, (b) => {
+      const mk = b.querySelector('#s-make'); if (mk) mk.onclick = () => openUrl('https://github.com/settings/tokens/new?scopes=gist&description=GmailManager');
+      const sv = b.querySelector('#s-save');
+      if (sv) sv.onclick = async () => {
+        const t = b.querySelector('#s-tok').value.trim(); if (!t) { toast('توکن را بچسبان'); return; }
+        localStorage.setItem(TOK_KEY, t); localStorage.removeItem(GIST_KEY);
+        try { await gh('/user'); } catch (e) { localStorage.removeItem(TOK_KEY); toast(e.message === 'auth' ? 'توکن نامعتبر است' : 'اتصال برقرار نشد'); refreshChip(); return; }
+        closeSheet(); syncNow(true);
+      };
+      const nw = b.querySelector('#s-now'); if (nw) nw.onclick = () => { closeSheet(); syncNow(true); };
+      const off = b.querySelector('#s-off'); if (off) off.onclick = () => { localStorage.removeItem(TOK_KEY); localStorage.removeItem(GIST_KEY); lastOk = 0; closeSheet(); refreshChip(); toast('اتصال قطع شد؛ اطلاعات روی این دستگاه می‌ماند'); };
+    });
+  }
+  $('#sync-chip').onclick = syncSheet;
+  $('#btn-sync').onclick = syncSheet;
+  refreshChip();
+  setTimeout(() => syncNow(false), 600);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow(false); });
+  setInterval(() => { if (!document.hidden) syncNow(false); }, 45000);
 
   history.replaceState({ screen: 'screen-home' }, '');
   renderHome();
